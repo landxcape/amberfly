@@ -1,0 +1,171 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+      - 'v*.*.*-*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing git tag to release (e.g. v0.3.0)'
+        required: false
+        type: string
+      draft:
+        description: 'Publish as a draft release'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-release:
+    name: Build & Publish Release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          fetch-depth: 0
+
+      - name: Resolve and validate version
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          RELEASE_TAG="${INPUT_TAG:-$GITHUB_REF_NAME}"
+          if ! [[ "$RELEASE_TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?)$ ]]; then
+            echo "Error: invalid release tag '$RELEASE_TAG' (expected vX.Y.Z or vX.Y.Z-prerelease)"
+            exit 1
+          fi
+          TAG_VERSION="${BASH_REMATCH[1]}"
+          IS_PRERELEASE="false"
+          if [[ "$TAG_VERSION" == *-* ]]; then
+            IS_PRERELEASE="true"
+          fi
+
+          RAW_PUBSPEC="$(awk '/^version:/ { print $2; exit }' pubspec.yaml)"
+          PUBSPEC_VERSION="${RAW_PUBSPEC%%+*}"
+          BUILD_NUMBER="${RAW_PUBSPEC#*+}"
+
+          if [ -z "$PUBSPEC_VERSION" ] || [ "$TAG_VERSION" != "$PUBSPEC_VERSION" ]; then
+            echo "Error: tag version ($TAG_VERSION) does not match pubspec.yaml version ($PUBSPEC_VERSION)"
+            exit 1
+          fi
+          if [ "$BUILD_NUMBER" = "$RAW_PUBSPEC" ] || ! [[ "$BUILD_NUMBER" =~ ^[0-9]+$ ]] || [ "$BUILD_NUMBER" -lt 1 ]; then
+            echo "Error: pubspec.yaml must include a positive integer build number (+N), got '$RAW_PUBSPEC'"
+            exit 1
+          fi
+
+          PREV_TAG="$(git tag --list 'v*.*.*' --sort=-v:refname | grep -Fxv "$RELEASE_TAG" | head -n 1 || true)"
+          if [ -n "$PREV_TAG" ]; then
+            PREV_RAW="$(git show "${PREV_TAG}:pubspec.yaml" 2>/dev/null | awk '/^version:/ { print $2; exit }' || true)"
+            PREV_BUILD="${PREV_RAW#*+}"
+            if [[ "$PREV_BUILD" =~ ^[0-9]+$ ]] && [ "$BUILD_NUMBER" -le "$PREV_BUILD" ]; then
+              echo "Error: build number ($BUILD_NUMBER) must be greater than previous tag $PREV_TAG ($PREV_BUILD)"
+              exit 1
+            fi
+          fi
+
+          {
+            echo "RELEASE_TAG=${RELEASE_TAG}"
+            echo "RELEASE_VERSION=${TAG_VERSION}"
+            echo "BUILD_NUMBER=${BUILD_NUMBER}"
+            echo "IS_PRERELEASE=${IS_PRERELEASE}"
+          } >> "$GITHUB_ENV"
+          echo "Verified ${RELEASE_TAG} (versionName=${TAG_VERSION}, versionCode=${BUILD_NUMBER}, prerelease=${IS_PRERELEASE})"
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.50.4'
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze
+        run: flutter analyze
+
+      - name: Run tests
+        run: flutter test --reporter compact
+
+      - name: Configure Android release signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          for var in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [ -z "${!var}" ]; then
+              echo "Error: missing required GitHub secret $var"
+              exit 1
+            fi
+          done
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/upload-keystore.jks
+          cat > android/key.properties <<EOF
+          storePassword=${ANDROID_KEYSTORE_PASSWORD}
+          keyPassword=${ANDROID_KEY_PASSWORD}
+          keyAlias=${ANDROID_KEY_ALIAS}
+          storeFile=../upload-keystore.jks
+          EOF
+
+      - name: Build release APKs and AAB
+        run: |
+          flutter build apk --release --split-per-abi
+          flutter build apk --release
+          flutter build appbundle --release
+
+      - name: Prepare release artifacts
+        run: |
+          mkdir -p dist
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            cp "build/app/outputs/flutter-apk/app-${abi}-release.apk" "dist/amberfly-${RELEASE_TAG}-${abi}.apk"
+          done
+          cp build/app/outputs/flutter-apk/app-release.apk "dist/amberfly-${RELEASE_TAG}-universal.apk"
+          cp build/app/outputs/bundle/release/app-release.aab "dist/amberfly-${RELEASE_TAG}.aab"
+          (cd dist && sha256sum *.apk *.aab > SHA256SUMS.txt)
+          ls -lh dist
+
+      - name: Extract release notes from CHANGELOG.md
+        run: |
+          awk -v ver="$RELEASE_VERSION" '
+            $0 ~ "^## \\[" ver "\\]" { flag=1; next }
+            /^## \[/ && flag { exit }
+            flag { print }
+          ' CHANGELOG.md > release_notes.md
+          if [ -s release_notes.md ]; then
+            echo "HAS_NOTES=true" >> "$GITHUB_ENV"
+          else
+            echo "HAS_NOTES=false" >> "$GITHUB_ENV"
+          fi
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          name: "Amberfly ${{ env.RELEASE_TAG }}"
+          draft: ${{ inputs.draft == true }}
+          prerelease: ${{ env.IS_PRERELEASE == 'true' }}
+          body_path: ${{ env.HAS_NOTES == 'true' && 'release_notes.md' || '' }}
+          generate_release_notes: ${{ env.HAS_NOTES != 'true' }}
+          files: dist/*
+
+      - name: Clean up signing files
+        if: always()
+        run: rm -f android/upload-keystore.jks android/key.properties

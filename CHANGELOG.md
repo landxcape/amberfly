@@ -1,0 +1,28 @@
+# Changelog
+
+All notable changes to Amberfly are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.3.2] - 2026-12-29
+
+### Added
+- Offline-first Android client for Firefly III OpenAPI `v6.7.8+` built with Flutter (`3.50.4`) and Drift SQLite caching (`schemaVersion => 8`).
+- Swipeable shell (`Records`, `Analysis`, `Accounts`, `More`) with cursor pagination, quick-jump date pill, and deep-linked Search filters.
+- Offline Analysis tab with compact period-mode selector (`1D`, `1W`, `1M`, `3M`, `6M`, `1Y`, `YTD`, `All`), budget/category pace bars with `Today` pace tick, Empirical Bayes month-end projection, paired cashflow chart, category donut chart, and 30-day Net Worth sparkline.
+- Native Firefly III account views (`asset`, `liability`, `expense`, `revenue`), piggy banks, linked liability/escrow summaries, and local balance reconciliation.
+- Unified transaction editor with single-row header (`Income`, `Expense`, `Transfer`), expanded notes, wrapped scrollable chips, counterparty chips, piggy bank linking on transfers, foreign currency picker, attachment upload queueing, and smart defaults from recent entries.
+- Offline outbox sync across transactions, accounts, categories, budgets, budget limits, bills, piggy banks, tags, and currencies.
+- Configurable CSV importer (`Standard Firefly`, `Money Manager`, custom mapping/rules), CSV export, and JSON snapshot backup/restore.
+- Refractive glass chrome powered by `refract_glass: ^0.1.1` (`RefractGlassScope`), 20-preset pastel Theme Studio, custom category icons, auto-hiding quick-add FAB, and shake-to-hide balances.
+- Runtime-only configuration (server URL and Personal Access Token stored via `flutter_secure_storage`, zero `--dart-define` flags).
+- Dual-build signing support: reads `android/key.properties` when present and falls back to debug signing for public contributors.
+- Community documentation (`CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `CHANGELOG.md`, `.editorconfig`), GitHub issue/PR templates, Dependabot config, and README screenshots.
+- GitHub Actions CI (`ci.yml`) and tag-triggered signed Release CD (`release.yml`) publishing ABI-split APKs (`arm64-v8a`, `armeabi-v7a`, `x86_64`), a universal APK, a Play Store AAB, and `SHA256SUMS.txt`.
+- AGPL-3.0 `LICENSE`.
+
+[Unreleased]: https://github.com/landxcape/amberfly/compare/v0.3.2...HEAD
+[0.3.2]: https://github.com/landxcape/amberfly/releases/tag/v0.3.2

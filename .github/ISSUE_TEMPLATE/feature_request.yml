@@ -1,0 +1,26 @@
+name: Feature request
+description: Suggest a feature or improvement for Amberfly
+title: "feat: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or motivation
+      description: What are you trying to do, and why is it currently hard or missing?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+      description: Describe the feature or UX you'd like to see.
+    validations:
+      required: true
+  - type: textarea
+    id: firefly_api
+    attributes:
+      label: Firefly III API support (if applicable)
+      description: Note if this depends on a specific Firefly III endpoint or version.
+    validations:
+      required: false

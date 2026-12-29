@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Amberfly defaults to HTTPS-only in app code (AuthInterceptor / UrlValidator).
+  Android cannot express arbitrary RFC1918 LAN IP ranges (10.x / 172.16.x / 192.168.x)
+  via domain-config, so cleartext is permitted at OS transport level solely so the
+  user's explicit opt-in "Allow insecure HTTP (LAN only)" toggle can reach self-hosted
+  LAN Firefly III instances. All HTTP requests remain blocked in Dart unless enabled.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

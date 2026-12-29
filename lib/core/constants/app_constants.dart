@@ -1,0 +1,19 @@
+class AppConstants {
+  const AppConstants._();
+
+  static const String appName = 'Amberfly';
+  static const String appVersion = '0.3.0';
+  static const String apiPathPrefix = '/api/v1';
+  static const String acceptHeader = 'application/vnd.api+json';
+
+  static const int defaultPageLimit = 50;
+  static const int maxSyncAttempts = 5;
+  static const int defaultDecimalPlaces = 2;
+  static const String fallbackCurrencyCode = 'USD';
+  static const String fallbackCurrencySymbol = r'$';
+
+  static const double designWidth = 375.0;
+  static const double designHeight = 812.0;
+
+  static const String backupFormatVersion = '1';
+}

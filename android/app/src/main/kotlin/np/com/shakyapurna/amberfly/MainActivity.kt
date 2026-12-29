@@ -1,0 +1,141 @@
+package np.com.shakyapurna.amberfly
+
+import android.content.Context
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.media.AudioAttributes
+import android.os.Build
+import android.os.SystemClock
+import android.os.VibrationAttributes
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
+import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.EventChannel
+import io.flutter.plugin.common.MethodChannel
+import kotlin.math.sqrt
+
+class MainActivity : FlutterActivity(), SensorEventListener {
+    private var sensorManager: SensorManager? = null
+    private var accelerometer: Sensor? = null
+    private var eventSink: EventChannel.EventSink? = null
+    private var isResumed = false
+    private var isListening = false
+    private var lastShakeMs = 0L
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        sensorManager = getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+        accelerometer = sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+
+        EventChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            SHAKE_CHANNEL,
+        ).setStreamHandler(object : EventChannel.StreamHandler {
+            override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+                eventSink = events
+                updateListenerState()
+            }
+
+            override fun onCancel(arguments: Any?) {
+                eventSink = null
+                updateListenerState()
+            }
+        })
+
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            HAPTICS_CHANNEL,
+        ).setMethodCallHandler { call, result ->
+            if (call.method == "tick") {
+                vibrateQuick()
+                result.success(null)
+            } else {
+                result.notImplemented()
+            }
+        }
+    }
+
+    private fun vibrateQuick() {
+        runCatching {
+            val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                (getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager)
+                    ?.defaultVibrator
+            } else {
+                @Suppress("DEPRECATION")
+                getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+            } ?: return
+            if (!vibrator.hasVibrator()) return
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                vibrator.vibrate(
+                    VibrationEffect.createOneShot(SHAKE_VIBRATE_MS, 255),
+                    VibrationAttributes.createForUsage(VibrationAttributes.USAGE_NOTIFICATION),
+                )
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                vibrator.vibrate(
+                    VibrationEffect.createOneShot(SHAKE_VIBRATE_MS, 255),
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                        .build(),
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                vibrator.vibrate(SHAKE_VIBRATE_MS)
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        isResumed = true
+        updateListenerState()
+    }
+
+    override fun onPause() {
+        isResumed = false
+        updateListenerState()
+        super.onPause()
+    }
+
+    private fun updateListenerState() {
+        val manager = sensorManager ?: return
+        val sensor = accelerometer ?: return
+        val shouldListen = isResumed && eventSink != null
+        if (shouldListen && !isListening) {
+            manager.registerListener(this, sensor, SensorManager.SENSOR_DELAY_UI)
+            isListening = true
+        } else if (!shouldListen && isListening) {
+            manager.unregisterListener(this)
+            isListening = false
+        }
+    }
+
+    override fun onSensorChanged(event: SensorEvent?) {
+        if (event?.sensor?.type != Sensor.TYPE_ACCELEROMETER) return
+        val g = SensorManager.GRAVITY_EARTH
+        val x = event.values[0] / g
+        val y = event.values[1] / g
+        val z = event.values[2] / g
+        val gForce = sqrt(x * x + y * y + z * z)
+        if (gForce < SHAKE_G_THRESHOLD) return
+
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastShakeMs < SHAKE_COOLDOWN_MS) return
+        lastShakeMs = now
+        eventSink?.success(null)
+    }
+
+    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+
+    companion object {
+        private const val SHAKE_CHANNEL = "np.com.shakyapurna.amberfly/shake"
+        private const val HAPTICS_CHANNEL = "np.com.shakyapurna.amberfly/haptics"
+        // shortcut: fixed 2.4g / 900ms threshold; make tunable in Settings if false-positives occur.
+        private const val SHAKE_G_THRESHOLD = 2.4f
+        private const val SHAKE_COOLDOWN_MS = 900L
+        private const val SHAKE_VIBRATE_MS = 70L
+    }
+}

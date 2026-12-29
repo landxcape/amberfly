@@ -1,0 +1,10 @@
+import 'package:amberfly/core/types/typedefs.dart';
+import 'package:amberfly/features/sync/domain/repositories/sync_repository.dart';
+
+class DiscardQueueItemUseCase {
+  const DiscardQueueItemUseCase(this._repository);
+
+  final SyncRepository _repository;
+
+  Future<VoidResult> call(String queueItemId) => _repository.discardQueueItem(queueItemId);
+}
