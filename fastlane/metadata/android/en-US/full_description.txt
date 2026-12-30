@@ -1,0 +1,16 @@
+Amberfly is an unofficial, offline-first Android client for Firefly III, built with Flutter. It connects directly to your own Firefly III instance (/api/v1) using a Personal Access Token, with no third-party backend or telemetry.
+
+Features:
+- Offline-first Records & Search: browse, filter, and search transactions locally (Category, Budget, Unbudgeted, Type, Pending) with cursor pagination and quick-jump date navigation.
+- Analysis & Budgeting: local cashflow summaries, period selector (1D, 1W, 1M, 3M, 6M, 1Y, YTD, All), budget and category pace bars with a Today marker, month-end spending projection, category donut chart, and 30-day Net Worth sparkline.
+- Accounts & Piggy Banks: native Firefly III account types (asset, liability, expense, revenue), net-worth summary, linked liability/escrow pairs, piggy banks, and local balance reconciliation.
+- Transaction Editor: Income, Expense, and Transfer tabs, notes, foreign currency input, piggy bank linking on transfers, attachment uploads, and smart defaults from recent entries.
+- Privacy & Customization: 20-preset pastel Theme Studio, custom category icons, auto-hiding quick-add button, and shake-to-hide balances.
+- Sync, Backup & Import: offline outbox sync across Firefly III resources, configurable CSV import (Standard Firefly, Money Manager, custom mapping/rules), CSV export, and JSON snapshot backup/restore.
+
+Requirements:
+- A running Firefly III instance (v6.7.8+)
+- A Personal Access Token from Options -> Profile -> OAuth -> Personal Access Tokens
+- HTTPS is recommended (for example via Tailscale Serve, Caddy, Nginx, or Traefik). An optional LAN-only insecure HTTP toggle is available in settings.
+
+Disclaimer: Amberfly is an independent open-source project (AGPL-3.0) and is not affiliated with, sponsored by, or endorsed by Firefly III.
