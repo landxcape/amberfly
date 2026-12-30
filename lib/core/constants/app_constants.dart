@@ -2,7 +2,8 @@ class AppConstants {
   const AppConstants._();
 
   static const String appName = 'Amberfly';
-  static const String appVersion = '0.3.3';
+  static const String appVersion = 'unknown';
+  static const String systemChannelName = 'np.com.shakyapurna.amberfly/system';
   static const String latestReleaseApiUrl =
       'https://api.github.com/repos/landxcape/amberfly/releases/latest';
   static const String releasesPageUrl =

@@ -26,7 +26,7 @@ class AppUpdateRemoteDataSourceImpl implements AppUpdateRemoteDataSource {
               ),
             ),
         _systemChannel = systemChannel ??
-            const MethodChannel('np.com.shakyapurna.amberfly/system');
+            const MethodChannel(AppConstants.systemChannelName);
 
   final Dio _dio;
   final MethodChannel _systemChannel;

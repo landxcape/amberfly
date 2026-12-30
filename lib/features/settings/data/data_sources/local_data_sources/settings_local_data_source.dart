@@ -6,6 +6,7 @@ import 'package:amberfly/core/storage/secure_storage.dart';
 import 'package:amberfly/core/theme/app_colors.dart';
 import 'package:amberfly/features/settings/data/models/local/settings_local_model.dart';
 import 'package:drift/drift.dart';
+import 'package:flutter/services.dart';
 
 abstract interface class SettingsLocalDataSource {
   Future<SettingsLocalModel> getSettings();
@@ -16,11 +17,14 @@ abstract interface class SettingsLocalDataSource {
 class SettingsLocalDataSourceImpl implements SettingsLocalDataSource {
   const SettingsLocalDataSourceImpl(
     this._db,
-    this._secureStorage,
-  );
+    this._secureStorage, {
+    MethodChannel? systemChannel,
+  }) : _systemChannel = systemChannel ??
+            const MethodChannel(AppConstants.systemChannelName);
 
   final AppDatabase _db;
   final SecureStorage _secureStorage;
+  final MethodChannel _systemChannel;
 
   static const Set<String> _validThemeModes = <String>{
     'system',
@@ -90,8 +94,22 @@ class SettingsLocalDataSourceImpl implements SettingsLocalDataSource {
       themeMode: themeMode,
       themePreset: themePreset,
       customPaletteJson: customPaletteJson,
-      appVersion: AppConstants.appVersion,
+      appVersion: await _readInstalledVersion(),
     );
+  }
+
+  Future<String> _readInstalledVersion() async {
+    try {
+      final version = await _systemChannel.invokeMethod<String>('getAppVersion');
+      if (version != null && version.trim().isNotEmpty) {
+        return version.trim();
+      }
+    } on PlatformException {
+      // Fall back outside Android or in unit tests.
+    } on MissingPluginException {
+      // Fall back outside Android or in unit tests.
+    }
+    return AppConstants.appVersion;
   }
 
   @override
