@@ -19,8 +19,8 @@ Unofficial, offline-first Android client for [Firefly III](https://www.firefly-i
 
 Grab the latest signed APK from [GitHub Releases](https://github.com/landxcape/amberfly/releases/latest):
 
-- **`arm64-v8a`** — recommended for almost all modern Android phones.
-- **`armeabi-v7a` / `x86_64` / `universal`** — older devices, emulators, or fallback.
+- **`arm64-v8a`**: recommended for almost all modern Android phones.
+- **`armeabi-v7a` / `x86_64` / `universal`**: older devices, emulators, or fallback.
 - Verify downloads with the included `SHA256SUMS.txt`.
 
 For automatic updates without Google Play, add `https://github.com/landxcape/amberfly` in [Obtainium](https://github.com/ImranR98/Obtainium).
@@ -91,4 +91,4 @@ See [CHANGELOG.md](CHANGELOG.md) for release history and notable changes.
 
 ## License
 
-Licensed under the **GNU Affero General Public License v3.0 (AGPL-3.0)** — see [LICENSE](LICENSE) for full terms.
+Licensed under the **GNU Affero General Public License v3.0 (AGPL-3.0)**. See [LICENSE](LICENSE) for full terms.
