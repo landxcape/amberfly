@@ -1,4 +1,0 @@
-- Added manual Check for updates row in More and Settings (opens GitHub Releases over HTTPS).
-- Added Install section and Obtainium link to README.
-- Disabled haptic feedback on bottom navigation dock switches.
-- Upgraded dio (5.12.0) and refract_glass (0.1.2).

@@ -1,1 +1,0 @@
-Unofficial, offline-first Android client for Firefly III.
