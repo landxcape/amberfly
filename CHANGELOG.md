@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.4] - 2026-12-30
+
+### Added
+- Full GUI + JSON parity for **CSV Importer Config**: collapsible sections for **Columns** (`Source & Destination` vs `Single Account` + delimiter and all optional columns), **Dates, types & defaults** (`date_format` dropdown, `type_mapping`, empty category values, default counterparties), **Reconciliation & aliases** (`reconciliation_categories` and all 3 alias maps), and ordered **Conditional rules** (`CsvRuleEditorSheet` with add/edit/delete/reorder).
+- **Load sample CSV** header auto-detection with tappable chips to assign headers directly to any column.
+- **Copy template** (full JSON with every supported key) and **Export .json** (via system share sheet) in JSON mode, plus **Configure** shortcut action on `Missing required CSV column` import errors.
+- Strict JSON validation (`strict: true`) on user edits, imported `.json`, and JSON-to-Guided mode switches (rejects unknown keys, unsupported `date_format`, and invalid transaction types without losing previous config), while keeping lenient loading for existing stored configs.
+- Public JSON schema reference in `doc/csv-import.md`.
+
+### Fixed
+- Confirmation dialog before preset switches or **Reset** overwrite custom mappings, aliases, or rules.
+- Added transparent `Material` ancestor inside `CsvConfigSheet` and `CsvRuleEditorSheet` to fix `ListTile` / `ExpansionTile` rendering assertions inside `FloatingGrainSheet`.
+
 ## [0.3.3] - 2026-12-30
 
 ### Added
