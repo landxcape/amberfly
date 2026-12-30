@@ -56,7 +56,7 @@ extension SettingsEventPatterns on SettingsEvent {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( SettingsStarted value)?  started,TResult Function( SettingsRefreshed value)?  refreshed,TResult Function( SettingsHideBalancesToggled value)?  hideBalancesToggled,TResult Function( SettingsThemeModeChanged value)?  themeModeChanged,TResult Function( SettingsThemePresetChanged value)?  themePresetChanged,TResult Function( SettingsCustomPaletteApplied value)?  customPaletteApplied,TResult Function( SettingsInsecureHttpToggled value)?  insecureHttpToggled,required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( SettingsStarted value)?  started,TResult Function( SettingsRefreshed value)?  refreshed,TResult Function( SettingsHideBalancesToggled value)?  hideBalancesToggled,TResult Function( SettingsThemeModeChanged value)?  themeModeChanged,TResult Function( SettingsThemePresetChanged value)?  themePresetChanged,TResult Function( SettingsCustomPaletteApplied value)?  customPaletteApplied,TResult Function( SettingsInsecureHttpToggled value)?  insecureHttpToggled,TResult Function( SettingsCheckForUpdateRequested value)?  checkForUpdateRequested,TResult Function( SettingsOpenExternalUrlRequested value)?  openExternalUrlRequested,required TResult orElse(),}){
 final _that = this;
 switch (_that) {
 case SettingsStarted() when started != null:
@@ -66,7 +66,9 @@ return hideBalancesToggled(_that);case SettingsThemeModeChanged() when themeMode
 return themeModeChanged(_that);case SettingsThemePresetChanged() when themePresetChanged != null:
 return themePresetChanged(_that);case SettingsCustomPaletteApplied() when customPaletteApplied != null:
 return customPaletteApplied(_that);case SettingsInsecureHttpToggled() when insecureHttpToggled != null:
-return insecureHttpToggled(_that);case _:
+return insecureHttpToggled(_that);case SettingsCheckForUpdateRequested() when checkForUpdateRequested != null:
+return checkForUpdateRequested(_that);case SettingsOpenExternalUrlRequested() when openExternalUrlRequested != null:
+return openExternalUrlRequested(_that);case _:
   return orElse();
 
 }
@@ -84,7 +86,7 @@ return insecureHttpToggled(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( SettingsStarted value)  started,required TResult Function( SettingsRefreshed value)  refreshed,required TResult Function( SettingsHideBalancesToggled value)  hideBalancesToggled,required TResult Function( SettingsThemeModeChanged value)  themeModeChanged,required TResult Function( SettingsThemePresetChanged value)  themePresetChanged,required TResult Function( SettingsCustomPaletteApplied value)  customPaletteApplied,required TResult Function( SettingsInsecureHttpToggled value)  insecureHttpToggled,}){
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( SettingsStarted value)  started,required TResult Function( SettingsRefreshed value)  refreshed,required TResult Function( SettingsHideBalancesToggled value)  hideBalancesToggled,required TResult Function( SettingsThemeModeChanged value)  themeModeChanged,required TResult Function( SettingsThemePresetChanged value)  themePresetChanged,required TResult Function( SettingsCustomPaletteApplied value)  customPaletteApplied,required TResult Function( SettingsInsecureHttpToggled value)  insecureHttpToggled,required TResult Function( SettingsCheckForUpdateRequested value)  checkForUpdateRequested,required TResult Function( SettingsOpenExternalUrlRequested value)  openExternalUrlRequested,}){
 final _that = this;
 switch (_that) {
 case SettingsStarted():
@@ -94,7 +96,9 @@ return hideBalancesToggled(_that);case SettingsThemeModeChanged():
 return themeModeChanged(_that);case SettingsThemePresetChanged():
 return themePresetChanged(_that);case SettingsCustomPaletteApplied():
 return customPaletteApplied(_that);case SettingsInsecureHttpToggled():
-return insecureHttpToggled(_that);}
+return insecureHttpToggled(_that);case SettingsCheckForUpdateRequested():
+return checkForUpdateRequested(_that);case SettingsOpenExternalUrlRequested():
+return openExternalUrlRequested(_that);}
 }
 /// A variant of `map` that fallback to returning `null`.
 ///
@@ -108,7 +112,7 @@ return insecureHttpToggled(_that);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( SettingsStarted value)?  started,TResult? Function( SettingsRefreshed value)?  refreshed,TResult? Function( SettingsHideBalancesToggled value)?  hideBalancesToggled,TResult? Function( SettingsThemeModeChanged value)?  themeModeChanged,TResult? Function( SettingsThemePresetChanged value)?  themePresetChanged,TResult? Function( SettingsCustomPaletteApplied value)?  customPaletteApplied,TResult? Function( SettingsInsecureHttpToggled value)?  insecureHttpToggled,}){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( SettingsStarted value)?  started,TResult? Function( SettingsRefreshed value)?  refreshed,TResult? Function( SettingsHideBalancesToggled value)?  hideBalancesToggled,TResult? Function( SettingsThemeModeChanged value)?  themeModeChanged,TResult? Function( SettingsThemePresetChanged value)?  themePresetChanged,TResult? Function( SettingsCustomPaletteApplied value)?  customPaletteApplied,TResult? Function( SettingsInsecureHttpToggled value)?  insecureHttpToggled,TResult? Function( SettingsCheckForUpdateRequested value)?  checkForUpdateRequested,TResult? Function( SettingsOpenExternalUrlRequested value)?  openExternalUrlRequested,}){
 final _that = this;
 switch (_that) {
 case SettingsStarted() when started != null:
@@ -118,7 +122,9 @@ return hideBalancesToggled(_that);case SettingsThemeModeChanged() when themeMode
 return themeModeChanged(_that);case SettingsThemePresetChanged() when themePresetChanged != null:
 return themePresetChanged(_that);case SettingsCustomPaletteApplied() when customPaletteApplied != null:
 return customPaletteApplied(_that);case SettingsInsecureHttpToggled() when insecureHttpToggled != null:
-return insecureHttpToggled(_that);case _:
+return insecureHttpToggled(_that);case SettingsCheckForUpdateRequested() when checkForUpdateRequested != null:
+return checkForUpdateRequested(_that);case SettingsOpenExternalUrlRequested() when openExternalUrlRequested != null:
+return openExternalUrlRequested(_that);case _:
   return null;
 
 }
@@ -135,7 +141,7 @@ return insecureHttpToggled(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  started,TResult Function()?  refreshed,TResult Function( bool hide)?  hideBalancesToggled,TResult Function( String mode)?  themeModeChanged,TResult Function( String presetId)?  themePresetChanged,TResult Function( String json)?  customPaletteApplied,TResult Function( bool allow)?  insecureHttpToggled,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  started,TResult Function()?  refreshed,TResult Function( bool hide)?  hideBalancesToggled,TResult Function( String mode)?  themeModeChanged,TResult Function( String presetId)?  themePresetChanged,TResult Function( String json)?  customPaletteApplied,TResult Function( bool allow)?  insecureHttpToggled,TResult Function()?  checkForUpdateRequested,TResult Function( String url)?  openExternalUrlRequested,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case SettingsStarted() when started != null:
 return started();case SettingsRefreshed() when refreshed != null:
@@ -144,7 +150,9 @@ return hideBalancesToggled(_that.hide);case SettingsThemeModeChanged() when them
 return themeModeChanged(_that.mode);case SettingsThemePresetChanged() when themePresetChanged != null:
 return themePresetChanged(_that.presetId);case SettingsCustomPaletteApplied() when customPaletteApplied != null:
 return customPaletteApplied(_that.json);case SettingsInsecureHttpToggled() when insecureHttpToggled != null:
-return insecureHttpToggled(_that.allow);case _:
+return insecureHttpToggled(_that.allow);case SettingsCheckForUpdateRequested() when checkForUpdateRequested != null:
+return checkForUpdateRequested();case SettingsOpenExternalUrlRequested() when openExternalUrlRequested != null:
+return openExternalUrlRequested(_that.url);case _:
   return orElse();
 
 }
@@ -162,7 +170,7 @@ return insecureHttpToggled(_that.allow);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  started,required TResult Function()  refreshed,required TResult Function( bool hide)  hideBalancesToggled,required TResult Function( String mode)  themeModeChanged,required TResult Function( String presetId)  themePresetChanged,required TResult Function( String json)  customPaletteApplied,required TResult Function( bool allow)  insecureHttpToggled,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  started,required TResult Function()  refreshed,required TResult Function( bool hide)  hideBalancesToggled,required TResult Function( String mode)  themeModeChanged,required TResult Function( String presetId)  themePresetChanged,required TResult Function( String json)  customPaletteApplied,required TResult Function( bool allow)  insecureHttpToggled,required TResult Function()  checkForUpdateRequested,required TResult Function( String url)  openExternalUrlRequested,}) {final _that = this;
 switch (_that) {
 case SettingsStarted():
 return started();case SettingsRefreshed():
@@ -171,7 +179,9 @@ return hideBalancesToggled(_that.hide);case SettingsThemeModeChanged():
 return themeModeChanged(_that.mode);case SettingsThemePresetChanged():
 return themePresetChanged(_that.presetId);case SettingsCustomPaletteApplied():
 return customPaletteApplied(_that.json);case SettingsInsecureHttpToggled():
-return insecureHttpToggled(_that.allow);}
+return insecureHttpToggled(_that.allow);case SettingsCheckForUpdateRequested():
+return checkForUpdateRequested();case SettingsOpenExternalUrlRequested():
+return openExternalUrlRequested(_that.url);}
 }
 /// A variant of `when` that fallback to returning `null`
 ///
@@ -185,7 +195,7 @@ return insecureHttpToggled(_that.allow);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  started,TResult? Function()?  refreshed,TResult? Function( bool hide)?  hideBalancesToggled,TResult? Function( String mode)?  themeModeChanged,TResult? Function( String presetId)?  themePresetChanged,TResult? Function( String json)?  customPaletteApplied,TResult? Function( bool allow)?  insecureHttpToggled,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  started,TResult? Function()?  refreshed,TResult? Function( bool hide)?  hideBalancesToggled,TResult? Function( String mode)?  themeModeChanged,TResult? Function( String presetId)?  themePresetChanged,TResult? Function( String json)?  customPaletteApplied,TResult? Function( bool allow)?  insecureHttpToggled,TResult? Function()?  checkForUpdateRequested,TResult? Function( String url)?  openExternalUrlRequested,}) {final _that = this;
 switch (_that) {
 case SettingsStarted() when started != null:
 return started();case SettingsRefreshed() when refreshed != null:
@@ -194,7 +204,9 @@ return hideBalancesToggled(_that.hide);case SettingsThemeModeChanged() when them
 return themeModeChanged(_that.mode);case SettingsThemePresetChanged() when themePresetChanged != null:
 return themePresetChanged(_that.presetId);case SettingsCustomPaletteApplied() when customPaletteApplied != null:
 return customPaletteApplied(_that.json);case SettingsInsecureHttpToggled() when insecureHttpToggled != null:
-return insecureHttpToggled(_that.allow);case _:
+return insecureHttpToggled(_that.allow);case SettingsCheckForUpdateRequested() when checkForUpdateRequested != null:
+return checkForUpdateRequested();case SettingsOpenExternalUrlRequested() when openExternalUrlRequested != null:
+return openExternalUrlRequested(_that.url);case _:
   return null;
 
 }
@@ -607,6 +619,106 @@ as bool,
 }
 
 /// @nodoc
+
+
+class SettingsCheckForUpdateRequested implements SettingsEvent {
+  const SettingsCheckForUpdateRequested();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SettingsCheckForUpdateRequested);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'SettingsEvent.checkForUpdateRequested()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class SettingsOpenExternalUrlRequested implements SettingsEvent {
+  const SettingsOpenExternalUrlRequested(this.url);
+  
+
+ final  String url;
+
+/// Create a copy of SettingsEvent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SettingsOpenExternalUrlRequestedCopyWith<SettingsOpenExternalUrlRequested> get copyWith => _$SettingsOpenExternalUrlRequestedCopyWithImpl<SettingsOpenExternalUrlRequested>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SettingsOpenExternalUrlRequested&&(identical(other.url, url) || other.url == url));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,url);
+}
+
+@override
+String toString() {
+    return 'SettingsEvent.openExternalUrlRequested(url: $url)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SettingsOpenExternalUrlRequestedCopyWith<$Res> implements $SettingsEventCopyWith<$Res> {
+  factory $SettingsOpenExternalUrlRequestedCopyWith(SettingsOpenExternalUrlRequested value, $Res Function(SettingsOpenExternalUrlRequested) _then) = _$SettingsOpenExternalUrlRequestedCopyWithImpl;
+@useResult
+$Res call({
+ String url
+});
+
+
+
+
+}
+/// @nodoc
+class _$SettingsOpenExternalUrlRequestedCopyWithImpl<$Res>
+    implements $SettingsOpenExternalUrlRequestedCopyWith<$Res> {
+  _$SettingsOpenExternalUrlRequestedCopyWithImpl(this._self, this._then);
+
+  final SettingsOpenExternalUrlRequested _self;
+  final $Res Function(SettingsOpenExternalUrlRequested) _then;
+
+/// Create a copy of SettingsEvent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? url = null,}) {
+  return _then(SettingsOpenExternalUrlRequested(
+null == url ? _self.url : url // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
 mixin _$SettingsState {
 
 
@@ -720,12 +832,12 @@ return error(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  initial,TResult Function()?  loading,TResult Function( SettingsEntity settings,  bool isSaving,  String? feedbackKey,  String? errorMessage)?  loaded,TResult Function( String message)?  error,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  initial,TResult Function()?  loading,TResult Function( SettingsEntity settings,  bool isSaving,  bool isCheckingUpdate,  AppUpdateInfo? updateInfo,  int updateCheckSeq,  String? feedbackKey,  String? errorMessage)?  loaded,TResult Function( String message)?  error,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case SettingsInitial() when initial != null:
 return initial();case SettingsLoading() when loading != null:
 return loading();case SettingsLoaded() when loaded != null:
-return loaded(_that.settings,_that.isSaving,_that.feedbackKey,_that.errorMessage);case SettingsError() when error != null:
+return loaded(_that.settings,_that.isSaving,_that.isCheckingUpdate,_that.updateInfo,_that.updateCheckSeq,_that.feedbackKey,_that.errorMessage);case SettingsError() when error != null:
 return error(_that.message);case _:
   return orElse();
 
@@ -744,12 +856,12 @@ return error(_that.message);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  initial,required TResult Function()  loading,required TResult Function( SettingsEntity settings,  bool isSaving,  String? feedbackKey,  String? errorMessage)  loaded,required TResult Function( String message)  error,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  initial,required TResult Function()  loading,required TResult Function( SettingsEntity settings,  bool isSaving,  bool isCheckingUpdate,  AppUpdateInfo? updateInfo,  int updateCheckSeq,  String? feedbackKey,  String? errorMessage)  loaded,required TResult Function( String message)  error,}) {final _that = this;
 switch (_that) {
 case SettingsInitial():
 return initial();case SettingsLoading():
 return loading();case SettingsLoaded():
-return loaded(_that.settings,_that.isSaving,_that.feedbackKey,_that.errorMessage);case SettingsError():
+return loaded(_that.settings,_that.isSaving,_that.isCheckingUpdate,_that.updateInfo,_that.updateCheckSeq,_that.feedbackKey,_that.errorMessage);case SettingsError():
 return error(_that.message);}
 }
 /// A variant of `when` that fallback to returning `null`
@@ -764,12 +876,12 @@ return error(_that.message);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  initial,TResult? Function()?  loading,TResult? Function( SettingsEntity settings,  bool isSaving,  String? feedbackKey,  String? errorMessage)?  loaded,TResult? Function( String message)?  error,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  initial,TResult? Function()?  loading,TResult? Function( SettingsEntity settings,  bool isSaving,  bool isCheckingUpdate,  AppUpdateInfo? updateInfo,  int updateCheckSeq,  String? feedbackKey,  String? errorMessage)?  loaded,TResult? Function( String message)?  error,}) {final _that = this;
 switch (_that) {
 case SettingsInitial() when initial != null:
 return initial();case SettingsLoading() when loading != null:
 return loading();case SettingsLoaded() when loaded != null:
-return loaded(_that.settings,_that.isSaving,_that.feedbackKey,_that.errorMessage);case SettingsError() when error != null:
+return loaded(_that.settings,_that.isSaving,_that.isCheckingUpdate,_that.updateInfo,_that.updateCheckSeq,_that.feedbackKey,_that.errorMessage);case SettingsError() when error != null:
 return error(_that.message);case _:
   return null;
 
@@ -846,11 +958,14 @@ String toString() {
 
 
 class SettingsLoaded implements SettingsState {
-  const SettingsLoaded(this.settings, {this.isSaving = false, this.feedbackKey, this.errorMessage});
+  const SettingsLoaded(this.settings, {this.isSaving = false, this.isCheckingUpdate = false, this.updateInfo, this.updateCheckSeq = 0, this.feedbackKey, this.errorMessage});
   
 
  final  SettingsEntity settings;
 @JsonKey() final  bool isSaving;
+@JsonKey() final  bool isCheckingUpdate;
+ final  AppUpdateInfo? updateInfo;
+@JsonKey() final  int updateCheckSeq;
  final  String? feedbackKey;
  final  String? errorMessage;
 
@@ -864,18 +979,18 @@ $SettingsLoadedCopyWith<SettingsLoaded> get copyWith => _$SettingsLoadedCopyWith
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is SettingsLoaded&&(identical(other.settings, settings) || other.settings == settings)&&(identical(other.isSaving, isSaving) || other.isSaving == isSaving)&&(identical(other.feedbackKey, feedbackKey) || other.feedbackKey == feedbackKey)&&(identical(other.errorMessage, errorMessage) || other.errorMessage == errorMessage));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SettingsLoaded&&(identical(other.settings, settings) || other.settings == settings)&&(identical(other.isSaving, isSaving) || other.isSaving == isSaving)&&(identical(other.isCheckingUpdate, isCheckingUpdate) || other.isCheckingUpdate == isCheckingUpdate)&&(identical(other.updateInfo, updateInfo) || other.updateInfo == updateInfo)&&(identical(other.updateCheckSeq, updateCheckSeq) || other.updateCheckSeq == updateCheckSeq)&&(identical(other.feedbackKey, feedbackKey) || other.feedbackKey == feedbackKey)&&(identical(other.errorMessage, errorMessage) || other.errorMessage == errorMessage));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,settings,isSaving,feedbackKey,errorMessage);
+    return Object.hash(runtimeType,settings,isSaving,isCheckingUpdate,updateInfo,updateCheckSeq,feedbackKey,errorMessage);
 }
 
 @override
 String toString() {
-    return 'SettingsState.loaded(settings: $settings, isSaving: $isSaving, feedbackKey: $feedbackKey, errorMessage: $errorMessage)';
+    return 'SettingsState.loaded(settings: $settings, isSaving: $isSaving, isCheckingUpdate: $isCheckingUpdate, updateInfo: $updateInfo, updateCheckSeq: $updateCheckSeq, feedbackKey: $feedbackKey, errorMessage: $errorMessage)';
 }
 
 
@@ -886,7 +1001,7 @@ abstract mixin class $SettingsLoadedCopyWith<$Res> implements $SettingsStateCopy
   factory $SettingsLoadedCopyWith(SettingsLoaded value, $Res Function(SettingsLoaded) _then) = _$SettingsLoadedCopyWithImpl;
 @useResult
 $Res call({
- SettingsEntity settings, bool isSaving, String? feedbackKey, String? errorMessage
+ SettingsEntity settings, bool isSaving, bool isCheckingUpdate, AppUpdateInfo? updateInfo, int updateCheckSeq, String? feedbackKey, String? errorMessage
 });
 
 
@@ -903,11 +1018,14 @@ class _$SettingsLoadedCopyWithImpl<$Res>
 
 /// Create a copy of SettingsState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? settings = null,Object? isSaving = null,Object? feedbackKey = freezed,Object? errorMessage = freezed,}) {
+@pragma('vm:prefer-inline') $Res call({Object? settings = null,Object? isSaving = null,Object? isCheckingUpdate = null,Object? updateInfo = freezed,Object? updateCheckSeq = null,Object? feedbackKey = freezed,Object? errorMessage = freezed,}) {
   return _then(SettingsLoaded(
 null == settings ? _self.settings : settings // ignore: cast_nullable_to_non_nullable
 as SettingsEntity,isSaving: null == isSaving ? _self.isSaving : isSaving // ignore: cast_nullable_to_non_nullable
-as bool,feedbackKey: freezed == feedbackKey ? _self.feedbackKey : feedbackKey // ignore: cast_nullable_to_non_nullable
+as bool,isCheckingUpdate: null == isCheckingUpdate ? _self.isCheckingUpdate : isCheckingUpdate // ignore: cast_nullable_to_non_nullable
+as bool,updateInfo: freezed == updateInfo ? _self.updateInfo : updateInfo // ignore: cast_nullable_to_non_nullable
+as AppUpdateInfo?,updateCheckSeq: null == updateCheckSeq ? _self.updateCheckSeq : updateCheckSeq // ignore: cast_nullable_to_non_nullable
+as int,feedbackKey: freezed == feedbackKey ? _self.feedbackKey : feedbackKey // ignore: cast_nullable_to_non_nullable
 as String?,errorMessage: freezed == errorMessage ? _self.errorMessage : errorMessage // ignore: cast_nullable_to_non_nullable
 as String?,
   ));

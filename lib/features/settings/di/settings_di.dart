@@ -1,7 +1,10 @@
 import 'package:amberfly/features/settings/data/data_sources/local_data_sources/settings_local_data_source.dart';
+import 'package:amberfly/features/settings/data/data_sources/remote_data_sources/app_update_remote_data_source.dart';
 import 'package:amberfly/features/settings/data/repositories/settings_repository_impl.dart';
 import 'package:amberfly/features/settings/domain/repositories/settings_repository.dart';
+import 'package:amberfly/features/settings/domain/usecases/check_for_update_usecase.dart';
 import 'package:amberfly/features/settings/domain/usecases/get_settings_usecase.dart';
+import 'package:amberfly/features/settings/domain/usecases/open_external_url_usecase.dart';
 import 'package:amberfly/features/settings/domain/usecases/update_hide_balances_usecase.dart';
 import 'package:amberfly/features/settings/domain/usecases/update_insecure_http_usecase.dart';
 import 'package:amberfly/features/settings/domain/usecases/update_custom_palette_usecase.dart';
@@ -19,12 +22,22 @@ class SettingsDI {
       ),
     );
 
+    sl.registerLazySingleton<AppUpdateRemoteDataSource>(
+      () => AppUpdateRemoteDataSourceImpl(),
+    );
+
     sl.registerLazySingleton<SettingsRepository>(
-      () => SettingsRepositoryImpl(sl()),
+      () => SettingsRepositoryImpl(sl(), sl()),
     );
 
     sl.registerLazySingleton<GetSettingsUseCase>(
       () => GetSettingsUseCase(sl()),
+    );
+    sl.registerLazySingleton<CheckForUpdateUseCase>(
+      () => CheckForUpdateUseCase(sl()),
+    );
+    sl.registerLazySingleton<OpenExternalUrlUseCase>(
+      () => OpenExternalUrlUseCase(sl()),
     );
     sl.registerLazySingleton<UpdateHideBalancesUseCase>(
       () => UpdateHideBalancesUseCase(sl()),
@@ -44,6 +57,8 @@ class SettingsDI {
 
     sl.registerFactory<SettingsBloc>(
       () => SettingsBloc(
+        sl(),
+        sl(),
         sl(),
         sl(),
         sl(),

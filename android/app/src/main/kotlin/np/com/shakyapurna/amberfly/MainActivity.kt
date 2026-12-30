@@ -1,11 +1,13 @@
 package np.com.shakyapurna.amberfly
 
 import android.content.Context
+import android.content.Intent
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.media.AudioAttributes
+import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
 import android.os.VibrationAttributes
@@ -55,6 +57,39 @@ class MainActivity : FlutterActivity(), SensorEventListener {
                 result.success(null)
             } else {
                 result.notImplemented()
+            }
+        }
+
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            SYSTEM_CHANNEL,
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "openUrl" -> {
+                    val url = call.argument<String>("url")
+                    if (url.isNullOrBlank() || !url.startsWith("https://")) {
+                        result.error("INVALID_URL", "Only https URLs are supported", null)
+                        return@setMethodCallHandler
+                    }
+                    runCatching {
+                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        startActivity(intent)
+                        result.success(true)
+                    }.onFailure { err ->
+                        result.error("OPEN_FAILED", err.message, null)
+                    }
+                }
+                "getAppVersion" -> {
+                    runCatching {
+                        val info = packageManager.getPackageInfo(packageName, 0)
+                        result.success(info.versionName ?: "")
+                    }.onFailure { err ->
+                        result.error("VERSION_ERROR", err.message, null)
+                    }
+                }
+                else -> result.notImplemented()
             }
         }
     }
@@ -133,6 +168,7 @@ class MainActivity : FlutterActivity(), SensorEventListener {
     companion object {
         private const val SHAKE_CHANNEL = "np.com.shakyapurna.amberfly/shake"
         private const val HAPTICS_CHANNEL = "np.com.shakyapurna.amberfly/haptics"
+        private const val SYSTEM_CHANNEL = "np.com.shakyapurna.amberfly/system"
         // shortcut: fixed 2.4g / 900ms threshold; make tunable in Settings if false-positives occur.
         private const val SHAKE_G_THRESHOLD = 2.4f
         private const val SHAKE_COOLDOWN_MS = 900L

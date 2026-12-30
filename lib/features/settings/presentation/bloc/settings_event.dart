@@ -9,4 +9,7 @@ sealed class SettingsEvent with _$SettingsEvent {
   const factory SettingsEvent.themePresetChanged(String presetId) = SettingsThemePresetChanged;
   const factory SettingsEvent.customPaletteApplied(String json) = SettingsCustomPaletteApplied;
   const factory SettingsEvent.insecureHttpToggled(bool allow) = SettingsInsecureHttpToggled;
+  const factory SettingsEvent.checkForUpdateRequested() = SettingsCheckForUpdateRequested;
+  const factory SettingsEvent.openExternalUrlRequested(String url) =
+      SettingsOpenExternalUrlRequested;
 }

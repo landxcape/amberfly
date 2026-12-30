@@ -19,6 +19,44 @@ class SettingsScreen extends StatelessWidget {
     context.read<SettingsBloc>().add(const SettingsEvent.refreshed());
   }
 
+  Future<void> _showUpdateAvailableDialog(
+    BuildContext context, {
+    required String currentVersion,
+    required String latestVersion,
+    required String releaseUrl,
+  }) {
+    return showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('settings.update_available_title'.tr()),
+        content: Text(
+          'settings.update_available_message'.tr(
+            namedArgs: <String, String>{
+              'current': currentVersion,
+              'latest': latestVersion,
+            },
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text('settings.update_later'.tr()),
+          ),
+          FilledButton.icon(
+            onPressed: () {
+              Navigator.of(dialogContext).pop();
+              context
+                  .read<SettingsBloc>()
+                  .add(SettingsEvent.openExternalUrlRequested(releaseUrl));
+            },
+            icon: const Icon(Icons.open_in_new_rounded, size: AppSpacing.iconSm),
+            label: Text('settings.update_open_download'.tr()),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final palette = AmberflyThemeExtension.of(context);
@@ -44,10 +82,13 @@ class SettingsScreen extends StatelessWidget {
         listenWhen: (previous, current) {
           if (current is! SettingsLoaded) return false;
           if (previous is! SettingsLoaded) {
-            return current.feedbackKey != null || current.errorMessage != null;
+            return current.feedbackKey != null ||
+                current.errorMessage != null ||
+                (current.updateInfo?.hasUpdate ?? false);
           }
           return current.feedbackKey != previous.feedbackKey ||
-              current.errorMessage != previous.errorMessage;
+              current.errorMessage != previous.errorMessage ||
+              current.updateCheckSeq != previous.updateCheckSeq;
         },
         listener: (context, state) {
           if (state is! SettingsLoaded) return;
@@ -56,7 +97,19 @@ class SettingsScreen extends StatelessWidget {
             messenger
               ..hideCurrentSnackBar()
               ..showSnackBar(SnackBar(content: Text(state.errorMessage!)));
-          } else if (state.feedbackKey != null) {
+            return;
+          }
+          final update = state.updateInfo;
+          if (update != null && update.hasUpdate) {
+            _showUpdateAvailableDialog(
+              context,
+              currentVersion: update.currentVersion,
+              latestVersion: update.latestVersion,
+              releaseUrl: update.releaseUrl,
+            );
+            return;
+          }
+          if (state.feedbackKey != null) {
             messenger
               ..hideCurrentSnackBar()
               ..showSnackBar(SnackBar(content: Text(state.feedbackKey!.tr())));
@@ -92,7 +145,7 @@ class SettingsScreen extends StatelessWidget {
                 ],
               ),
             ),
-          SettingsLoaded(:final settings, :final isSaving) => AmberflyRefreshHost(
+          SettingsLoaded(:final settings, :final isSaving, :final isCheckingUpdate) => AmberflyRefreshHost(
               topInset: topInset,
               onRefresh: () async {
                 context.read<SettingsBloc>().add(const SettingsEvent.refreshed());
@@ -117,6 +170,7 @@ class SettingsScreen extends StatelessWidget {
                           child: SettingsContent(
                             settings: settings,
                             isSaving: isSaving,
+                            isCheckingUpdate: isCheckingUpdate,
                             shrinkWrap: true,
                             physics: const NeverScrollableScrollPhysics(),
                             padding: EdgeInsets.zero,
@@ -137,6 +191,9 @@ class SettingsScreen extends StatelessWidget {
                             onInsecureHttpChanged: (allow) => context
                                 .read<SettingsBloc>()
                                 .add(SettingsEvent.insecureHttpToggled(allow)),
+                            onCheckForUpdate: () => context
+                                .read<SettingsBloc>()
+                                .add(const SettingsEvent.checkForUpdateRequested()),
                           ),
                         ),
                       ),

@@ -22,6 +22,44 @@ import 'package:material_ui/material_ui.dart';
 class MoreScreen extends StatelessWidget {
   const MoreScreen({super.key});
 
+  Future<void> _showUpdateAvailableDialog(
+    BuildContext context, {
+    required String currentVersion,
+    required String latestVersion,
+    required String releaseUrl,
+  }) {
+    return showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('settings.update_available_title'.tr()),
+        content: Text(
+          'settings.update_available_message'.tr(
+            namedArgs: <String, String>{
+              'current': currentVersion,
+              'latest': latestVersion,
+            },
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text('settings.update_later'.tr()),
+          ),
+          FilledButton.icon(
+            onPressed: () {
+              Navigator.of(dialogContext).pop();
+              context
+                  .read<SettingsBloc>()
+                  .add(SettingsEvent.openExternalUrlRequested(releaseUrl));
+            },
+            icon: const Icon(Icons.open_in_new_rounded, size: AppSpacing.iconSm),
+            label: Text('settings.update_open_download'.tr()),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final palette = AmberflyThemeExtension.of(context);
@@ -42,11 +80,48 @@ class MoreScreen extends StatelessWidget {
     return Scaffold(
       extendBody: true,
       backgroundColor: palette.bg,
-      body: BlocBuilder<SettingsBloc, SettingsState>(
+      body: BlocConsumer<SettingsBloc, SettingsState>(
+        listenWhen: (previous, current) {
+          if (current is! SettingsLoaded) return false;
+          if (previous is! SettingsLoaded) {
+            return current.feedbackKey != null ||
+                current.errorMessage != null ||
+                (current.updateInfo?.hasUpdate ?? false);
+          }
+          return current.feedbackKey != previous.feedbackKey ||
+              current.errorMessage != previous.errorMessage ||
+              current.updateCheckSeq != previous.updateCheckSeq;
+        },
+        listener: (context, state) {
+          if (state is! SettingsLoaded) return;
+          final messenger = ScaffoldMessenger.of(context);
+          if (state.errorMessage != null) {
+            messenger
+              ..hideCurrentSnackBar()
+              ..showSnackBar(SnackBar(content: Text(state.errorMessage!)));
+            return;
+          }
+          final update = state.updateInfo;
+          if (update != null && update.hasUpdate) {
+            _showUpdateAvailableDialog(
+              context,
+              currentVersion: update.currentVersion,
+              latestVersion: update.latestVersion,
+              releaseUrl: update.releaseUrl,
+            );
+            return;
+          }
+          if (state.feedbackKey != null) {
+            messenger
+              ..hideCurrentSnackBar()
+              ..showSnackBar(SnackBar(content: Text(state.feedbackKey!.tr())));
+          }
+        },
         buildWhen: (previous, current) {
           if (previous is SettingsLoaded && current is SettingsLoaded) {
             return previous.settings != current.settings ||
-                previous.isSaving != current.isSaving;
+                previous.isSaving != current.isSaving ||
+                previous.isCheckingUpdate != current.isCheckingUpdate;
           }
           return previous != current;
         },
@@ -80,7 +155,7 @@ class MoreScreen extends StatelessWidget {
                 ],
               ),
             ),
-          SettingsLoaded(:final settings, :final isSaving) =>
+          SettingsLoaded(:final settings, :final isSaving, :final isCheckingUpdate) =>
             AmberflyRefreshHost(
               topInset: topInset,
               onRefresh: () async {
@@ -107,6 +182,7 @@ class MoreScreen extends StatelessWidget {
                         child: SettingsContent(
                           settings: settings,
                           isSaving: isSaving,
+                          isCheckingUpdate: isCheckingUpdate,
                           includeNavigationSections: false,
                           shrinkWrap: true,
                           physics: const NeverScrollableScrollPhysics(),
@@ -184,6 +260,9 @@ class MoreScreen extends StatelessWidget {
                           },
                           onToggleInsecureHttp: (v) =>
                               context.read<SettingsBloc>().add(SettingsEvent.insecureHttpToggled(v)),
+                          onCheckForUpdate: () => context
+                              .read<SettingsBloc>()
+                              .add(const SettingsEvent.checkForUpdateRequested()),
                         ),
                       ),
                     ),

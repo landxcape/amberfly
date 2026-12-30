@@ -14,6 +14,7 @@ class SettingsContent extends StatelessWidget {
     super.key,
     required this.settings,
     this.isSaving = false,
+    this.isCheckingUpdate = false,
     this.includeNavigationSections = true,
     this.leadingChildren = const <Widget>[],
     this.shrinkWrap = false,
@@ -29,11 +30,13 @@ class SettingsContent extends StatelessWidget {
     this.onOpenPalette,
     ValueChanged<bool>? onInsecureHttpChanged,
     ValueChanged<bool>? onToggleInsecureHttp,
+    this.onCheckForUpdate,
   })  : _onHideBalances = onHideBalancesChanged ?? onToggleHideBalances,
         _onInsecureHttp = onInsecureHttpChanged ?? onToggleInsecureHttp;
 
   final SettingsEntity settings;
   final bool isSaving;
+  final bool isCheckingUpdate;
   final bool includeNavigationSections;
   final List<Widget> leadingChildren;
   final bool shrinkWrap;
@@ -47,6 +50,7 @@ class SettingsContent extends StatelessWidget {
   final ValueChanged<String>? onThemePresetChanged;
   final VoidCallback? onOpenPalette;
   final ValueChanged<bool>? _onInsecureHttp;
+  final VoidCallback? onCheckForUpdate;
 
   void onHideBalancesChanged(bool value) => _onHideBalances?.call(value);
   void onInsecureHttpChanged(bool value) => _onInsecureHttp?.call(value);
@@ -274,6 +278,26 @@ class SettingsContent extends StatelessWidget {
                     label: 'settings.app_version_label'.tr(),
                     value: settings.appVersion,
                   ),
+                  if (onCheckForUpdate != null)
+                    SettingsActionTile(
+                      icon: Icons.system_update_outlined,
+                      title: 'settings.check_updates_label'.tr(),
+                      subtitle: isCheckingUpdate
+                          ? 'settings.checking_updates'.tr()
+                          : 'settings.check_updates_subtitle'.tr(),
+                      trailing: isCheckingUpdate
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : Icon(
+                              Icons.open_in_new_rounded,
+                              size: AppSpacing.iconSm,
+                              color: palette.textSecondary,
+                            ),
+                      onTap: isCheckingUpdate ? null : onCheckForUpdate,
+                    ),
                 ],
               ),
             ],

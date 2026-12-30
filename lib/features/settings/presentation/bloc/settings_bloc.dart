@@ -1,7 +1,10 @@
 import 'package:amberfly/core/error/app_error.dart';
 import 'package:amberfly/core/theme/app_colors.dart';
+import 'package:amberfly/features/settings/domain/entities/app_update_info.dart';
 import 'package:amberfly/features/settings/domain/entities/settings_entity.dart';
+import 'package:amberfly/features/settings/domain/usecases/check_for_update_usecase.dart';
 import 'package:amberfly/features/settings/domain/usecases/get_settings_usecase.dart';
+import 'package:amberfly/features/settings/domain/usecases/open_external_url_usecase.dart';
 import 'package:amberfly/features/settings/domain/usecases/update_custom_palette_usecase.dart';
 import 'package:amberfly/features/settings/domain/usecases/update_hide_balances_usecase.dart';
 import 'package:amberfly/features/settings/domain/usecases/update_insecure_http_usecase.dart';
@@ -21,8 +24,10 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     this._updateThemeModeUseCase,
     this._updateInsecureHttpUseCase,
     this._updateThemePresetUseCase,
-    this._updateCustomPaletteUseCase,
-  ) : super(const SettingsInitial()) {
+    this._updateCustomPaletteUseCase, [
+    this._checkForUpdateUseCase,
+    this._openExternalUrlUseCase,
+  ]) : super(const SettingsInitial()) {
     on<SettingsStarted>(_onStarted);
     on<SettingsRefreshed>(_onRefreshed);
     on<SettingsHideBalancesToggled>(_onHideBalancesToggled);
@@ -30,6 +35,8 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     on<SettingsThemePresetChanged>(_onThemePresetChanged);
     on<SettingsCustomPaletteApplied>(_onCustomPaletteApplied);
     on<SettingsInsecureHttpToggled>(_onInsecureHttpToggled);
+    on<SettingsCheckForUpdateRequested>(_onCheckForUpdateRequested);
+    on<SettingsOpenExternalUrlRequested>(_onOpenExternalUrlRequested);
   }
 
   final GetSettingsUseCase _getSettingsUseCase;
@@ -38,6 +45,8 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
   final UpdateInsecureHttpUseCase _updateInsecureHttpUseCase;
   final UpdateThemePresetUseCase _updateThemePresetUseCase;
   final UpdateCustomPaletteUseCase _updateCustomPaletteUseCase;
+  final CheckForUpdateUseCase? _checkForUpdateUseCase;
+  final OpenExternalUrlUseCase? _openExternalUrlUseCase;
 
   Future<void> _onStarted(
     SettingsStarted event,
@@ -192,6 +201,68 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
           feedbackKey: 'settings.saved',
         ),
       ),
+    );
+  }
+
+  Future<void> _onCheckForUpdateRequested(
+    SettingsCheckForUpdateRequested event,
+    Emitter<SettingsState> emit,
+  ) async {
+    final current = state;
+    if (current is! SettingsLoaded || current.isCheckingUpdate) return;
+    final useCase = _checkForUpdateUseCase;
+    if (useCase == null) return;
+
+    emit(
+      current.copyWith(
+        isCheckingUpdate: true,
+        feedbackKey: null,
+        errorMessage: null,
+      ),
+    );
+    final result = await useCase();
+    final latest = state;
+    if (latest is! SettingsLoaded) return;
+
+    result.fold(
+      (error) => emit(
+        latest.copyWith(
+          isCheckingUpdate: false,
+          errorMessage: error.displayMessage,
+        ),
+      ),
+      (info) => emit(
+        latest.copyWith(
+          isCheckingUpdate: false,
+          updateInfo: info,
+          updateCheckSeq: latest.updateCheckSeq + 1,
+          feedbackKey: info.hasUpdate ? null : 'settings.update_up_to_date',
+        ),
+      ),
+    );
+  }
+
+  Future<void> _onOpenExternalUrlRequested(
+    SettingsOpenExternalUrlRequested event,
+    Emitter<SettingsState> emit,
+  ) async {
+    final current = state;
+    if (current is! SettingsLoaded) return;
+    final useCase = _openExternalUrlUseCase;
+    if (useCase == null) return;
+
+    final result = await useCase(event.url);
+    final latest = state;
+    if (latest is! SettingsLoaded) return;
+
+    result.fold(
+      (error) => emit(
+        latest.copyWith(
+          feedbackKey: null,
+          errorMessage: error.displayMessage,
+        ),
+      ),
+      (_) {},
     );
   }
 }

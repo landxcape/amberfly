@@ -2,7 +2,11 @@ class AppConstants {
   const AppConstants._();
 
   static const String appName = 'Amberfly';
-  static const String appVersion = '0.3.0';
+  static const String appVersion = '0.3.2';
+  static const String latestReleaseApiUrl =
+      'https://api.github.com/repos/landxcape/amberfly/releases/latest';
+  static const String releasesPageUrl =
+      'https://github.com/landxcape/amberfly/releases/latest';
   static const String apiPathPrefix = '/api/v1';
   static const String acceptHeader = 'application/vnd.api+json';
 

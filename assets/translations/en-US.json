@@ -503,6 +503,14 @@
     "last_sync_label": "Last synced",
     "never_synced": "Never",
     "app_version_label": "App version",
+    "check_updates_label": "Check for updates",
+    "check_updates_subtitle": "Checks GitHub Releases",
+    "checking_updates": "Checking for updates…",
+    "update_up_to_date": "You're on the latest version",
+    "update_available_title": "Update available",
+    "update_available_message": "Amberfly v{latest} is available (installed: v{current}). Open GitHub Releases to download?",
+    "update_open_download": "Open download",
+    "update_later": "Later",
     "not_configured": "Not configured",
     "saved": "Settings saved"
   }
