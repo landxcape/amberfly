@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-12-30
+
+### Added
+- Manual **Check for updates** row in **More** and **Settings** that checks GitHub Releases on tap using an isolated `Dio` client (never sends Firefly III credentials to GitHub) and redirects to the release download page over HTTPS.
+- Android `system` method channel for `openUrl` (HTTPS-only) and reading the installed `versionName` from `PackageManager`.
+- **Install** section in `README.md` with GitHub Releases guidance, `SHA256SUMS.txt` verification note, and Obtainium setup.
+
+### Changed
+- Disabled haptic feedback on bottom navigation dock switches.
+- Upgraded `dio` (`5.12.0`) and `refract_glass` (`0.1.2`).
+
 ## [0.3.2] - 2026-12-29
 
 ### Added
@@ -24,5 +35,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - GitHub Actions CI (`ci.yml`) and tag-triggered signed Release CD (`release.yml`) publishing ABI-split APKs (`arm64-v8a`, `armeabi-v7a`, `x86_64`), a universal APK, a Play Store AAB, and `SHA256SUMS.txt`.
 - AGPL-3.0 `LICENSE`.
 
-[Unreleased]: https://github.com/landxcape/amberfly/compare/v0.3.2...HEAD
+[Unreleased]: https://github.com/landxcape/amberfly/compare/v0.3.3...HEAD
+[0.3.3]: https://github.com/landxcape/amberfly/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/landxcape/amberfly/releases/tag/v0.3.2
