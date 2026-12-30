@@ -15,6 +15,18 @@ Unofficial, offline-first Android client for [Firefly III](https://www.firefly-i
 | :---: | :---: | :---: | :---: | :---: |
 | ![Records](screenshots/records.png) | ![Analysis](screenshots/analysis.png) | ![Accounts](screenshots/accounts.png) | ![Editor](screenshots/editor.png) | ![Theme Studio](screenshots/theme_studio.png) |
 
+## Install
+
+Grab the latest signed APK from [GitHub Releases](https://github.com/landxcape/amberfly/releases/latest):
+
+- **`arm64-v8a`** — recommended for almost all modern Android phones.
+- **`armeabi-v7a` / `x86_64` / `universal`** — older devices, emulators, or fallback.
+- Verify downloads with the included `SHA256SUMS.txt`.
+
+For automatic updates without Google Play, add `https://github.com/landxcape/amberfly` in [Obtainium](https://github.com/ImranR98/Obtainium).
+
+> **Note:** Android-only for now. You'll need a running [Firefly III](https://www.firefly-iii.org/) instance (`v6.7.8+`) and a Personal Access Token.
+
 ## Features
 
 - **Offline-first Records & Search:** Browse, filter, and search transactions locally (`Category`, `Budget`, `Unbudgeted`, `Type`, `Pending`), with cursor pagination, category-first rows, and quick-jump date navigation.
