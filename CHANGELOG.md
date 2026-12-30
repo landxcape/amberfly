@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Public JSON schema reference in `doc/csv-import.md`.
 
 ### Fixed
+- Pressing Back from a non-first home tab (`Analysis`, `Accounts`, `More`) now returns to **Records** instead of exiting the app; pressing Back on **Records** exits normally.
 - Confirmation dialog before preset switches or **Reset** overwrite custom mappings, aliases, or rules.
 - Added transparent `Material` ancestor inside `CsvConfigSheet` and `CsvRuleEditorSheet` to fix `ListTile` / `ExpansionTile` rendering assertions inside `FloatingGrainSheet`.
 

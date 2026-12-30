@@ -281,7 +281,14 @@ class _SwipeableAppShellState extends State<_SwipeableAppShell> {
       ),
     ];
 
-    return Scaffold(
+    return PopScope(
+      canPop: selectedIndex == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && selectedIndex != 0) {
+          _onSelectTab(0);
+        }
+      },
+      child: Scaffold(
       extendBody: true,
       body: Stack(
         children: [
@@ -345,6 +352,7 @@ class _SwipeableAppShellState extends State<_SwipeableAppShell> {
           ),
         ],
       ),
+    ),
     );
   }
 }
