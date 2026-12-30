@@ -1,11 +1,8 @@
-import 'dart:async';
-
 import 'package:amberfly/core/theme/amberfly_theme_extension.dart';
 import 'package:amberfly/core/theme/app_motion.dart';
 import 'package:amberfly/core/theme/app_spacing.dart';
 import 'package:refract_glass/refract_glass.dart';
 import 'package:amberfly/shared/widgets/magnetic_scrub/magnetic_scrub.dart';
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 class StadiumDockItem {
@@ -39,17 +36,7 @@ class FloatingStadiumDock extends StatelessWidget {
   final ValueChanged<int> onSelected;
   final double? pageOffset;
 
-  static const MethodChannel _hapticsChannel =
-      MethodChannel('np.com.shakyapurna.amberfly/haptics');
-
-  static void _triggerStopHaptic() {
-    unawaited(
-      _hapticsChannel.invokeMethod<void>('tick').catchError(
-        (_) {},
-        test: (e) => e is MissingPluginException,
-      ),
-    );
-  }
+  static void _noOp() {}
 
   @override
   Widget build(BuildContext context) {
@@ -105,7 +92,7 @@ class FloatingStadiumDock extends StatelessWidget {
               selectedIndex: selectedIndex.clamp(0, itemCount - 1),
               externalPosition: clampedPageOffset,
               onSelected: onSelected,
-              onStopCrossed: _triggerStopHaptic,
+              onStopCrossed: _noOp,
               builder: (context, scrub, select) {
                 return Stack(
                   children: [
