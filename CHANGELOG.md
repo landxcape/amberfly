@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.5] - 2026-12-30
+
+### Fixed
+- **Settings** now reads the installed app version dynamically from Android `PackageManager` (`getAppVersion`) instead of a hardcoded constant, preventing stale version labels on future releases.
+- Shared `AppConstants.systemChannelName` between `SettingsLocalDataSourceImpl` and `AppUpdateRemoteDataSourceImpl`.
+
 ## [0.3.4] - 2026-12-30
 
 ### Added
