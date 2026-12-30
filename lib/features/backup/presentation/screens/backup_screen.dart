@@ -98,10 +98,14 @@ class _BackupScreenState extends State<BackupScreen> {
     bloc.add(BackupEvent.csvConfigSaved(updated));
   }
 
-  void _showSnackBar(BuildContext context, String message) {
+  void _showSnackBar(
+    BuildContext context,
+    String message, {
+    SnackBarAction? action,
+  }) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+      ..showSnackBar(SnackBar(content: Text(message), action: action));
   }
 
   @override
@@ -168,7 +172,19 @@ class _BackupScreenState extends State<BackupScreen> {
               _showSnackBar(context, 'backup.import_config_saved'.tr());
               context.read<BackupBloc>().add(const BackupEvent.feedbackCleared());
             case BackupFailed(:final message):
-              _showSnackBar(context, message);
+              final isMissingCols =
+                  message.contains('Missing required CSV column');
+              _showSnackBar(
+                context,
+                message,
+                action: isMissingCols
+                    ? SnackBarAction(
+                        label: 'backup.import_config_configure_action'.tr(),
+                        onPressed: () =>
+                            _showCsvConfigSheet(context, state.csvConfig),
+                      )
+                    : null,
+              );
               context.read<BackupBloc>().add(const BackupEvent.feedbackCleared());
           }
         },

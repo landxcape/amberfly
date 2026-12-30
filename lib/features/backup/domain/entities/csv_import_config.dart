@@ -12,6 +12,22 @@ class CsvImportPresetIds {
 
 /// Column header mappings (case-insensitive) from CSV headers to Firefly fields.
 class CsvImportColumns {
+  static const Set<String> _knownKeys = <String>{
+    'type',
+    'date',
+    'amount',
+    'currency_code',
+    'source_name',
+    'destination_name',
+    'account',
+    'category_name',
+    'category',
+    'description',
+    'notes',
+    'external_id',
+    'tags',
+  };
+
   const CsvImportColumns({
     this.type = 'type',
     this.date = 'date',
@@ -94,7 +110,18 @@ class CsvImportColumns {
         if (tags != null && tags!.isNotEmpty) 'tags': tags,
       };
 
-  factory CsvImportColumns.fromJson(Map<String, dynamic> json) {
+  factory CsvImportColumns.fromJson(
+    Map<String, dynamic> json, {
+    bool strict = false,
+  }) {
+    if (strict) {
+      final unknown = json.keys.where((k) => !_knownKeys.contains(k)).toList();
+      if (unknown.isNotEmpty) {
+        throw FormatException(
+          'Unknown key(s) in "columns": ${unknown.join(', ')}.',
+        );
+      }
+    }
     String? optStr(String key) {
       final raw = json[key]?.toString().trim();
       return (raw == null || raw.isEmpty) ? null : raw;
@@ -118,6 +145,17 @@ class CsvImportColumns {
 }
 
 class CsvImportRuleCondition {
+  static const Set<String> _knownKeys = <String>{
+    'date',
+    'type',
+    'category',
+    'category_in',
+    'amount',
+    'amount_in',
+    'notes_equals',
+    'notes_contains_any',
+  };
+
   const CsvImportRuleCondition({
     this.date,
     this.type,
@@ -149,10 +187,27 @@ class CsvImportRuleCondition {
         if (notesContainsAny.isNotEmpty) 'notes_contains_any': notesContainsAny,
       };
 
-  factory CsvImportRuleCondition.fromJson(Map<String, dynamic> json) {
+  factory CsvImportRuleCondition.fromJson(
+    Map<String, dynamic> json, {
+    bool strict = false,
+  }) {
+    if (strict) {
+      final unknown = json.keys.where((k) => !_knownKeys.contains(k)).toList();
+      if (unknown.isNotEmpty) {
+        throw FormatException(
+          'Unknown key(s) in rule "when": ${unknown.join(', ')}.',
+        );
+      }
+    }
     List<String> strList(String key) {
       final raw = json[key];
-      if (raw is! List) return const <String>[];
+      if (raw == null) return const <String>[];
+      if (raw is! List) {
+        if (strict) {
+          throw FormatException('Rule "when.$key" must be a JSON array.');
+        }
+        return const <String>[];
+      }
       return raw.map((e) => e.toString().trim()).where((e) => e.isNotEmpty).toList();
     }
 
@@ -161,9 +216,19 @@ class CsvImportRuleCondition {
       return (raw == null || raw.isEmpty) ? null : raw;
     }
 
+    final parsedType = optStr('type')?.toLowerCase();
+    if (strict &&
+        parsedType != null &&
+        !CsvImportConfig.supportedTypes.contains(parsedType)) {
+      throw FormatException(
+        'Invalid rule "when.type": "$parsedType". '
+        'Expected one of: ${CsvImportConfig.supportedTypes.join(', ')}.',
+      );
+    }
+
     return CsvImportRuleCondition(
       date: optStr('date'),
-      type: optStr('type')?.toLowerCase(),
+      type: parsedType,
       category: optStr('category'),
       categoryIn: strList('category_in'),
       amount: optStr('amount'),
@@ -175,6 +240,14 @@ class CsvImportRuleCondition {
 }
 
 class CsvImportRuleAction {
+  static const Set<String> _knownKeys = <String>{
+    'set_type',
+    'set_category',
+    'set_source_name',
+    'set_destination_name',
+    'add_tags',
+  };
+
   const CsvImportRuleAction({
     this.setType,
     this.setCategory,
@@ -197,8 +270,22 @@ class CsvImportRuleAction {
         if (addTags.isNotEmpty) 'add_tags': addTags,
       };
 
-  factory CsvImportRuleAction.fromJson(Map<String, dynamic> json) {
+  factory CsvImportRuleAction.fromJson(
+    Map<String, dynamic> json, {
+    bool strict = false,
+  }) {
+    if (strict) {
+      final unknown = json.keys.where((k) => !_knownKeys.contains(k)).toList();
+      if (unknown.isNotEmpty) {
+        throw FormatException(
+          'Unknown key(s) in rule "then": ${unknown.join(', ')}.',
+        );
+      }
+    }
     final rawTags = json['add_tags'];
+    if (strict && rawTags != null && rawTags is! List) {
+      throw const FormatException('Rule "then.add_tags" must be a JSON array.');
+    }
     final tags = rawTags is List
         ? rawTags.map((e) => e.toString().trim()).where((e) => e.isNotEmpty).toList()
         : const <String>[];
@@ -206,8 +293,19 @@ class CsvImportRuleAction {
     String? optStrNullable(String key) =>
         json.containsKey(key) ? json[key]?.toString().trim() : null;
 
+    final setType = optStrNullable('set_type')?.toLowerCase();
+    if (strict &&
+        setType != null &&
+        setType.isNotEmpty &&
+        !CsvImportConfig.supportedTypes.contains(setType)) {
+      throw FormatException(
+        'Invalid rule "then.set_type": "$setType". '
+        'Expected one of: ${CsvImportConfig.supportedTypes.join(', ')}.',
+      );
+    }
+
     return CsvImportRuleAction(
-      setType: optStrNullable('set_type')?.toLowerCase(),
+      setType: setType,
       setCategory: optStrNullable('set_category'),
       setSourceName: optStrNullable('set_source_name'),
       setDestinationName: optStrNullable('set_destination_name'),
@@ -230,21 +328,72 @@ class CsvImportRule {
         'then': then.toJson(),
       };
 
-  factory CsvImportRule.fromJson(Map<String, dynamic> json) {
+  factory CsvImportRule.fromJson(
+    Map<String, dynamic> json, {
+    bool strict = false,
+  }) {
+    if (strict) {
+      final unknown =
+          json.keys.where((k) => k != 'when' && k != 'then').toList();
+      if (unknown.isNotEmpty) {
+        throw FormatException(
+          'Unknown key(s) in rule: ${unknown.join(', ')}.',
+        );
+      }
+    }
     final whenRaw = json['when'];
     final thenRaw = json['then'];
     if (whenRaw is! Map<String, dynamic> || thenRaw is! Map<String, dynamic>) {
       throw const FormatException('Each CSV rule must have "when" and "then" objects.');
     }
     return CsvImportRule(
-      when: CsvImportRuleCondition.fromJson(whenRaw),
-      then: CsvImportRuleAction.fromJson(thenRaw),
+      when: CsvImportRuleCondition.fromJson(whenRaw, strict: strict),
+      then: CsvImportRuleAction.fromJson(thenRaw, strict: strict),
     );
   }
 }
 
 /// User-configurable CSV import profile stored in `app_settings`.
 class CsvImportConfig {
+  static const List<String> supportedDateFormats = <String>[
+    'iso',
+    'MMM d, yyyy h:mm a',
+    'dd/MM/yyyy',
+    'MM/dd/yyyy',
+  ];
+
+  static bool isSupportedDateFormat(String format) {
+    final lower = format.trim().toLowerCase();
+    if (lower.isEmpty || lower == 'iso') return true;
+    if (supportedDateFormats.any((f) => f.toLowerCase() == lower)) return true;
+    final hasSlashOrDash = lower.contains('/') || lower.contains('-');
+    return hasSlashOrDash && (lower.startsWith('d') || lower.startsWith('m'));
+  }
+
+  static const Set<String> supportedTypes = <String>{
+    TransactionTypes.withdrawal,
+    TransactionTypes.deposit,
+    TransactionTypes.transfer,
+    TransactionTypes.reconciliation,
+  };
+
+  static const Set<String> _knownKeys = <String>{
+    'preset_id',
+    'name',
+    'columns',
+    'date_format',
+    'type_mapping',
+    'transfer_delimiter',
+    'empty_category_values',
+    'default_deposit_source',
+    'default_withdrawal_destination',
+    'reconciliation_categories',
+    'expense_category_aliases',
+    'expense_account_aliases',
+    'revenue_account_aliases',
+    'rules',
+  };
+
   const CsvImportConfig({
     required this.presetId,
     required this.name,
@@ -310,6 +459,62 @@ class CsvImportConfig {
         transferDelimiter: '->',
         emptyCategoryValues: <String>['-'],
       );
+
+  /// Full example config exposing every supported JSON key.
+  factory CsvImportConfig.sampleTemplate() => const CsvImportConfig(
+        presetId: CsvImportPresetIds.custom,
+        name: 'Custom Bank CSV',
+        columns: CsvImportColumns(
+          type: 'TYPE',
+          date: 'DATE',
+          amount: 'AMOUNT',
+          currencyCode: 'CURRENCY',
+          sourceName: 'SOURCE',
+          destinationName: 'DESTINATION',
+          account: null,
+          categoryName: 'CATEGORY',
+          description: 'DESCRIPTION',
+          notes: 'NOTES',
+          externalId: 'EXTERNAL_ID',
+          tags: 'TAGS',
+        ),
+        dateFormat: 'iso',
+        typeMapping: <String, String>{
+          'Credit': TransactionTypes.deposit,
+          'Debit': TransactionTypes.withdrawal,
+          'Transfer': TransactionTypes.transfer,
+        },
+        transferDelimiter: '->',
+        emptyCategoryValues: <String>['-'],
+        defaultDepositSource: 'General Income',
+        defaultWithdrawalDestination: 'General Expense',
+        reconciliationCategories: <String>['Balance Adjustment'],
+        expenseCategoryAliases: <String, String>{'Dining': 'Food'},
+        expenseAccountAliases: <String, String>{'Dining': 'Corner Cafe'},
+        revenueAccountAliases: <String, String>{'Payroll': 'Employer'},
+        rules: <CsvImportRule>[
+          CsvImportRule(
+            when: CsvImportRuleCondition(
+              type: TransactionTypes.withdrawal,
+              categoryIn: <String>['Shopping'],
+              notesContainsAny: <String>['refund'],
+            ),
+            then: CsvImportRuleAction(
+              setType: TransactionTypes.deposit,
+              setCategory: 'Refunds',
+              addTags: <String>['refund'],
+            ),
+          ),
+        ],
+      );
+
+  bool get hasCustomizations =>
+      typeMapping.isNotEmpty ||
+      reconciliationCategories.isNotEmpty ||
+      expenseCategoryAliases.isNotEmpty ||
+      expenseAccountAliases.isNotEmpty ||
+      revenueAccountAliases.isNotEmpty ||
+      rules.isNotEmpty;
 
   List<String> get requiredHeaders {
     final headers = <String>[
@@ -395,10 +600,28 @@ class CsvImportConfig {
 
   String toPrettyJson() => const JsonEncoder.withIndent('  ').convert(toJson());
 
-  factory CsvImportConfig.fromJson(Map<String, dynamic> json) {
+  factory CsvImportConfig.fromJson(
+    Map<String, dynamic> json, {
+    bool strict = false,
+  }) {
+    if (strict) {
+      final unknown = json.keys.where((k) => !_knownKeys.contains(k)).toList();
+      if (unknown.isNotEmpty) {
+        throw FormatException(
+          'Unknown config key(s): ${unknown.join(', ')}.',
+        );
+      }
+    }
+
     Map<String, String> strMap(String key) {
       final raw = json[key];
-      if (raw is! Map) return const <String, String>{};
+      if (raw == null) return const <String, String>{};
+      if (raw is! Map) {
+        if (strict) {
+          throw FormatException('"$key" must be a JSON object.');
+        }
+        return const <String, String>{};
+      }
       return <String, String>{
         for (final entry in raw.entries)
           entry.key.toString().trim(): entry.value.toString().trim(),
@@ -407,13 +630,32 @@ class CsvImportConfig {
 
     List<String> strList(String key, [List<String> fallback = const <String>[]]) {
       final raw = json[key];
-      if (raw is! List) return fallback;
+      if (raw == null) return fallback;
+      if (raw is! List) {
+        if (strict) {
+          throw FormatException('"$key" must be a JSON array.');
+        }
+        return fallback;
+      }
       return raw.map((e) => e.toString().trim()).where((e) => e.isNotEmpty).toList();
     }
 
     final colsRaw = json['columns'];
     if (colsRaw is! Map<String, dynamic>) {
       throw const FormatException('CSV config must include a "columns" object.');
+    }
+
+    final typeMapping = strMap('type_mapping');
+    if (strict) {
+      for (final entry in typeMapping.entries) {
+        final target = entry.value.toLowerCase();
+        if (!supportedTypes.contains(target)) {
+          throw FormatException(
+            'Invalid type_mapping target "$target" for "${entry.key}". '
+            'Expected one of: ${supportedTypes.join(', ')}.',
+          );
+        }
+      }
     }
 
     final rulesRaw = json['rules'];
@@ -426,7 +668,7 @@ class CsvImportConfig {
         if (item is! Map<String, dynamic>) {
           throw const FormatException('Each entry in "rules" must be a JSON object.');
         }
-        parsedRules.add(CsvImportRule.fromJson(item));
+        parsedRules.add(CsvImportRule.fromJson(item, strict: strict));
       }
     }
 
@@ -439,14 +681,22 @@ class CsvImportConfig {
             ? json['name'].toString().trim()
             : 'Custom';
 
+    final dateFormatRaw = json['date_format']?.toString().trim();
+    final dateFormat =
+        (dateFormatRaw != null && dateFormatRaw.isNotEmpty) ? dateFormatRaw : 'iso';
+    if (strict && !isSupportedDateFormat(dateFormat)) {
+      throw FormatException(
+        'Unsupported date_format "$dateFormat". '
+        'Expected one of: ${supportedDateFormats.join(', ')}.',
+      );
+    }
+
     return CsvImportConfig(
       presetId: presetId,
       name: name,
-      columns: CsvImportColumns.fromJson(colsRaw),
-      dateFormat: json['date_format']?.toString().trim().isNotEmpty == true
-          ? json['date_format'].toString().trim()
-          : 'iso',
-      typeMapping: strMap('type_mapping'),
+      columns: CsvImportColumns.fromJson(colsRaw, strict: strict),
+      dateFormat: dateFormat,
+      typeMapping: typeMapping,
       transferDelimiter:
           json['transfer_delimiter']?.toString().trim().isNotEmpty == true
               ? json['transfer_delimiter'].toString().trim()
@@ -468,7 +718,7 @@ class CsvImportConfig {
     );
   }
 
-  static CsvImportConfig parseJson(String rawJson) {
+  static CsvImportConfig parseJson(String rawJson, {bool strict = false}) {
     final trimmed = rawJson.trim();
     if (trimmed.isEmpty) {
       throw const FormatException('CSV config JSON is empty.');
@@ -477,6 +727,6 @@ class CsvImportConfig {
     if (decoded is! Map<String, dynamic>) {
       throw const FormatException('CSV config must be a JSON object.');
     }
-    return CsvImportConfig.fromJson(decoded);
+    return CsvImportConfig.fromJson(decoded, strict: strict);
   }
 }
