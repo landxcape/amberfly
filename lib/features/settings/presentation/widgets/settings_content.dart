@@ -31,6 +31,7 @@ class SettingsContent extends StatelessWidget {
     ValueChanged<bool>? onInsecureHttpChanged,
     ValueChanged<bool>? onToggleInsecureHttp,
     this.onCheckForUpdate,
+    this.onRateOnPlayStore,
   })  : _onHideBalances = onHideBalancesChanged ?? onToggleHideBalances,
         _onInsecureHttp = onInsecureHttpChanged ?? onToggleInsecureHttp;
 
@@ -51,6 +52,7 @@ class SettingsContent extends StatelessWidget {
   final VoidCallback? onOpenPalette;
   final ValueChanged<bool>? _onInsecureHttp;
   final VoidCallback? onCheckForUpdate;
+  final VoidCallback? onRateOnPlayStore;
 
   void onHideBalancesChanged(bool value) => _onHideBalances?.call(value);
   void onInsecureHttpChanged(bool value) => _onInsecureHttp?.call(value);
@@ -297,6 +299,18 @@ class SettingsContent extends StatelessWidget {
                               color: palette.textSecondary,
                             ),
                       onTap: isCheckingUpdate ? null : onCheckForUpdate,
+                    ),
+                  if (onRateOnPlayStore != null)
+                    SettingsActionTile(
+                      icon: Icons.star_outline_rounded,
+                      title: 'settings.rate_on_play_label'.tr(),
+                      subtitle: 'settings.rate_on_play_subtitle'.tr(),
+                      trailing: Icon(
+                        Icons.open_in_new_rounded,
+                        size: AppSpacing.iconSm,
+                        color: palette.textSecondary,
+                      ),
+                      onTap: onRateOnPlayStore,
                     ),
                 ],
               ),

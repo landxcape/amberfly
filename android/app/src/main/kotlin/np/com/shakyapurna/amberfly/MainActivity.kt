@@ -14,6 +14,10 @@ import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import com.google.android.play.core.appupdate.AppUpdateManagerFactory
+import com.google.android.play.core.appupdate.AppUpdateOptions
+import com.google.android.play.core.install.model.AppUpdateType
+import com.google.android.play.core.install.model.UpdateAvailability
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
@@ -89,6 +93,19 @@ class MainActivity : FlutterActivity(), SensorEventListener {
                         result.error("VERSION_ERROR", err.message, null)
                     }
                 }
+                "getDistributionChannel" -> {
+                    runCatching {
+                        result.success(getString(R.string.distribution_channel))
+                    }.onFailure {
+                        result.success("github")
+                    }
+                }
+                "openPlayStore" -> {
+                    openPlayStore(result)
+                }
+                "checkPlayStoreUpdate" -> {
+                    checkPlayStoreUpdate(result)
+                }
                 else -> result.notImplemented()
             }
         }
@@ -121,6 +138,64 @@ class MainActivity : FlutterActivity(), SensorEventListener {
                 vibrator.vibrate(SHAKE_VIBRATE_MS)
             }
         }
+    }
+
+    private fun openPlayStore(result: MethodChannel.Result) {
+        val marketIntent = Intent(
+            Intent.ACTION_VIEW,
+            Uri.parse("market://details?id=$packageName"),
+        ).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        val webIntent = Intent(
+            Intent.ACTION_VIEW,
+            Uri.parse("https://play.google.com/store/apps/details?id=$packageName"),
+        ).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        runCatching {
+            startActivity(marketIntent)
+            result.success(true)
+        }.onFailure {
+            runCatching {
+                startActivity(webIntent)
+                result.success(true)
+            }.onFailure { err ->
+                result.error("OPEN_FAILED", err.message, null)
+            }
+        }
+    }
+
+    private fun checkPlayStoreUpdate(result: MethodChannel.Result) {
+        val appUpdateManager = AppUpdateManagerFactory.create(this)
+        appUpdateManager.appUpdateInfo
+            .addOnSuccessListener { info ->
+                when {
+                    info.updateAvailability() == UpdateAvailability.UPDATE_AVAILABLE &&
+                        info.isUpdateTypeAllowed(AppUpdateType.FLEXIBLE) -> {
+                        runCatching {
+                            appUpdateManager.startUpdateFlowForResult(
+                                info,
+                                this,
+                                AppUpdateOptions.defaultOptions(AppUpdateType.FLEXIBLE),
+                                PLAY_UPDATE_REQUEST_CODE,
+                            )
+                            result.success("update_started")
+                        }.onFailure {
+                            result.success("update_available")
+                        }
+                    }
+                    info.updateAvailability() == UpdateAvailability.UPDATE_AVAILABLE -> {
+                        result.success("update_available")
+                    }
+                    else -> {
+                        result.success("up_to_date")
+                    }
+                }
+            }
+            .addOnFailureListener {
+                result.success("unavailable")
+            }
     }
 
     override fun onResume() {
@@ -173,5 +248,6 @@ class MainActivity : FlutterActivity(), SensorEventListener {
         private const val SHAKE_G_THRESHOLD = 2.4f
         private const val SHAKE_COOLDOWN_MS = 900L
         private const val SHAKE_VIBRATE_MS = 70L
+        private const val PLAY_UPDATE_REQUEST_CODE = 4001
     }
 }

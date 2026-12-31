@@ -14,6 +14,11 @@ if (hasReleaseKeystore) {
     FileInputStream(keystorePropertiesFile).use { keystoreProperties.load(it) }
 }
 
+val isBundleBuild = gradle.startParameter.taskNames.any {
+    it.contains("bundle", ignoreCase = true)
+}
+val distributionChannel = if (isBundleBuild) "play" else "github"
+
 android {
     namespace = "np.com.shakyapurna.amberfly"
     compileSdk = 37
@@ -24,12 +29,17 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    buildFeatures {
+        resValues = true
+    }
+
     defaultConfig {
         applicationId = "np.com.shakyapurna.amberfly"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        resValue("string", "distribution_channel", distributionChannel)
     }
 
     signingConfigs {
@@ -73,4 +83,8 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    implementation("com.google.android.play:app-update-ktx:2.1.0")
 }

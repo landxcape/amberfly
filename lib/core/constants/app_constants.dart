@@ -8,6 +8,10 @@ class AppConstants {
       'https://api.github.com/repos/landxcape/amberfly/releases/latest';
   static const String releasesPageUrl =
       'https://github.com/landxcape/amberfly/releases/latest';
+  static const String playStoreUrl =
+      'https://play.google.com/store/apps/details?id=np.com.shakyapurna.amberfly';
+  static const String distributionPlay = 'play';
+  static const String distributionGithub = 'github';
   static const String apiPathPrefix = '/api/v1';
   static const String acceptHeader = 'application/vnd.api+json';
 

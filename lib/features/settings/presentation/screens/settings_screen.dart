@@ -3,6 +3,7 @@ import 'package:amberfly/core/theme/amberfly_theme_extension.dart';
 import 'package:amberfly/core/theme/app_spacing.dart';
 import 'package:amberfly/features/settings/presentation/bloc/settings_bloc.dart';
 import 'package:amberfly/features/settings/presentation/widgets/settings_content.dart';
+import 'package:amberfly/features/settings/presentation/widgets/settings_update_helper.dart';
 import 'package:amberfly/shared/widgets/layout/sliver_floating_chrome.dart';
 import 'package:amberfly/shared/widgets/states/state_views.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -17,44 +18,6 @@ class SettingsScreen extends StatelessWidget {
     await context.push(route);
     if (!context.mounted) return;
     context.read<SettingsBloc>().add(const SettingsEvent.refreshed());
-  }
-
-  Future<void> _showUpdateAvailableDialog(
-    BuildContext context, {
-    required String currentVersion,
-    required String latestVersion,
-    required String releaseUrl,
-  }) {
-    return showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text('settings.update_available_title'.tr()),
-        content: Text(
-          'settings.update_available_message'.tr(
-            namedArgs: <String, String>{
-              'current': currentVersion,
-              'latest': latestVersion,
-            },
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: Text('settings.update_later'.tr()),
-          ),
-          FilledButton.icon(
-            onPressed: () {
-              Navigator.of(dialogContext).pop();
-              context
-                  .read<SettingsBloc>()
-                  .add(SettingsEvent.openExternalUrlRequested(releaseUrl));
-            },
-            icon: const Icon(Icons.open_in_new_rounded, size: AppSpacing.iconSm),
-            label: Text('settings.update_open_download'.tr()),
-          ),
-        ],
-      ),
-    );
   }
 
   @override
@@ -101,7 +64,7 @@ class SettingsScreen extends StatelessWidget {
           }
           final update = state.updateInfo;
           if (update != null && update.hasUpdate) {
-            _showUpdateAvailableDialog(
+            SettingsUpdateHelper.showUpdateAvailableDialog(
               context,
               currentVersion: update.currentVersion,
               latestVersion: update.latestVersion,
@@ -191,9 +154,10 @@ class SettingsScreen extends StatelessWidget {
                             onInsecureHttpChanged: (allow) => context
                                 .read<SettingsBloc>()
                                 .add(SettingsEvent.insecureHttpToggled(allow)),
-                            onCheckForUpdate: () => context
-                                .read<SettingsBloc>()
-                                .add(const SettingsEvent.checkForUpdateRequested()),
+                            onCheckForUpdate: () =>
+                                SettingsUpdateHelper.handleCheckForUpdate(context),
+                            onRateOnPlayStore: () =>
+                                SettingsUpdateHelper.openPlayStore(context),
                           ),
                         ),
                       ),
