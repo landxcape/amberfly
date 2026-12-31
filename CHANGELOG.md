@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.6] - 2026-12-31
+
+### Added
+- Google Play In-App Updates API (`app-update-ktx:2.1.0`) for AAB builds, with automatic `distribution_channel` resource split (`play` for AAB, `github` for APK).
+- APK builds offer both **Check on Google Play** and **Check on GitHub** when tapping **Check for updates**; Play builds check Google Play only.
+- **Rate on Google Play** row in **Settings** and **More**.
+
+### Changed
+- Disabled Android Auto Backup (`android:allowBackup="false"`) so Keystore-backed credentials are not restored in an unreadable state across devices.
+- Updated `PRIVACY.md` to cover both Google Play and GitHub Releases distributions.
+- Added a backup warning in `README.md` for users switching between GitHub APK and Google Play builds.
+
 ## [0.3.5] - 2026-12-30
 
 ### Fixed
