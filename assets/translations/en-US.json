@@ -25,7 +25,8 @@
     "offline_showing_cache": "Offline — showing cached data",
     "previous_period": "Previous period",
     "next_period": "Next period",
-    "uncategorized": "Uncategorized"
+    "uncategorized": "Uncategorized",
+    "apply": "Apply"
   },
   "nav": {
     "home": "Ledger",
@@ -61,7 +62,9 @@
     "invalid_url": "Enter a valid http:// or https:// URL.",
     "https_required": "HTTPS is required unless LAN HTTP is enabled.",
     "skip_offline": "Continue offline",
-    "probe_success": "Connected to Firefly III v{version}"
+    "probe_success": "Connected to Firefly III v{version}",
+    "show_token": "Show token",
+    "hide_token": "Hide token"
   },
   "accounts": {
     "title": "Accounts",
@@ -251,7 +254,8 @@
     "calc_multiply": "Multiply",
     "calc_divide": "Divide",
     "calc_decimal": "Decimal point",
-    "calc_equals": "Equals"
+    "calc_equals": "Equals",
+    "filter_by_tag": "Filter by tag"
   },
   "home": {
     "total_net_worth": "Total Net Worth",
@@ -264,8 +268,12 @@
   "more": {
     "sync_center": "Sync Center",
     "server_health": "Server URL & PAT health check",
+    "manage_section": "Manage",
+    "categories_subtitle": "Organize spending & income categories",
     "backups_section": "Backups & Organization",
-    "backups_open": "CSV Export, Backup & Restore",
+    "backups_open": "Backup & CSV",
+    "server_section": "Firefly III Server",
+    "about_section": "About",
     "last_backup": "Last backup: {time}",
     "never_backed_up": "Never"
   },
@@ -601,6 +609,7 @@
     "last_sync_label": "Last synced",
     "never_synced": "Never",
     "app_version_label": "App version",
+    "installed_version": "Installed v{version}",
     "check_updates_label": "Check for updates",
     "check_updates_subtitle": "Check for a newer version",
     "checking_updates": "Checking for updates…",

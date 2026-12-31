@@ -39,5 +39,6 @@ class AppSpacing {
   static const double iconSm = 18.0;
   static const double iconMd = 22.0;
   static const double iconLg = 28.0;
+  static const double iconBadgeSize = 36.0;
   static const double iconXl = 40.0;
 }

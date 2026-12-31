@@ -37,14 +37,23 @@ class SyncStatusPill extends StatelessWidget {
     final palette = AmberflyThemeExtension.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final (icon, fg) = switch (kind) {
-      SyncBadgeKind.synced => (Icons.cloud_done_outlined, palette.income),
-      SyncBadgeKind.pending => (Icons.sync_rounded, palette.pending),
-      SyncBadgeKind.syncing => (Icons.sync_rounded, palette.accent),
-      SyncBadgeKind.offline => (Icons.wifi_off_rounded, palette.pending),
-      SyncBadgeKind.serverUnreachable => (Icons.cloud_off_rounded, palette.expense),
-      SyncBadgeKind.authFailed => (Icons.lock_outline_rounded, palette.expense),
-      SyncBadgeKind.notConfigured => (Icons.link_off_rounded, palette.textSecondary),
-      SyncBadgeKind.failed => (Icons.error_outline_rounded, palette.expense),
+      SyncBadgeKind.synced => (Icons.cloud_done_outlined, palette.incomeText),
+      SyncBadgeKind.pending => (Icons.sync_rounded, palette.pendingText),
+      SyncBadgeKind.syncing => (Icons.sync_rounded, palette.accentText),
+      SyncBadgeKind.offline => (Icons.wifi_off_rounded, palette.pendingText),
+      SyncBadgeKind.serverUnreachable => (
+          Icons.cloud_off_rounded,
+          palette.expenseText,
+        ),
+      SyncBadgeKind.authFailed => (
+          Icons.lock_outline_rounded,
+          palette.expenseText,
+        ),
+      SyncBadgeKind.notConfigured => (
+          Icons.link_off_rounded,
+          palette.textSecondary,
+        ),
+      SyncBadgeKind.failed => (Icons.error_outline_rounded, palette.expenseText),
     };
 
     return Semantics(

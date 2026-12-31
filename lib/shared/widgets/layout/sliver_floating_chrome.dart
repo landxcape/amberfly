@@ -406,3 +406,12 @@ class ScrollingPageHeader extends StatelessWidget {
     );
   }
 }
+
+EdgeInsets dockClearedSnackBarMargin(BuildContext context) =>
+    EdgeInsets.fromLTRB(
+      AppSpacing.screenHorizontal,
+      AppSpacing.s0,
+      AppSpacing.screenHorizontal,
+      MediaQuery.paddingOf(context).bottom +
+          AppSpacing.floatingSnackBarBottomMargin,
+    );
