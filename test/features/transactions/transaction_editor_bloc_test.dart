@@ -181,6 +181,12 @@ void main() {
         )
         ..add(const TransactionEditorTypeChanged(TransactionTypes.deposit))
         ..add(
+          const TransactionEditorAccountSelected(
+            isSource: false,
+            accountId: 'acc-2',
+          ),
+        )
+        ..add(
           const TransactionEditorSubmitRequested(fallbackDescription: 'Income'),
         );
       await pumpEventQueue();
@@ -399,7 +405,12 @@ void main() {
       when(() => repo.createSplitWithdrawal(any())).thenAnswer((inv) async {
         capturedDrafts =
             inv.positionalArguments.first as List<TransactionDraft>;
-        return const Right(<TransactionEntity>[]);
+        return Right(<TransactionEntity>[
+          existingWithdrawal.copyWith(
+            localId: 'tx-split-1',
+            transactionJournalId: '42',
+          ),
+        ]);
       });
 
       final bloc = TransactionEditorBloc(repo);
@@ -463,7 +474,7 @@ void main() {
         );
       await pumpEventQueue();
 
-      expect(bloc.state.effect, const TransactionEditorSplitSaved());
+      expect(bloc.state.effect, const TransactionEditorSplitSaved('42'));
       expect(capturedDrafts, isNotNull);
       expect(capturedDrafts, hasLength(2));
       expect(capturedDrafts![0].amountMinor, 1000);
@@ -495,6 +506,358 @@ void main() {
       await pumpEventQueue();
 
       expect(bloc.state.availableTags, const <String>['groceries', 'travel', 'work']);
+    });
+
+    test('validates required accounts for withdrawal, deposit, reconciliation, and transfer',
+        () async {
+      final noAccountDefaults = EditorDefaults(
+        lastType: TransactionTypes.withdrawal,
+        currencyCode: 'USD',
+        currencySymbol: r'$',
+        accounts: const <EditorAccountOption>[accountA, accountB],
+        categories: const <EditorCategoryOption>[categoryFood],
+        mruCategories: const <EditorCategoryOption>[categoryFood],
+      );
+      final bloc = TransactionEditorBloc(repo);
+      addTearDown(bloc.close);
+
+      bloc
+        ..add(
+          TransactionEditorInitialized(
+            defaults: noAccountDefaults,
+            existing: null,
+            isEditing: false,
+            isDuplicate: false,
+            isReadOnlySplit: false,
+          ),
+        )
+        ..add(const TransactionEditorDigitPressed('5'))
+        ..add(
+          const TransactionEditorSubmitRequested(fallbackDescription: 'Expense'),
+        );
+      await pumpEventQueue();
+      expect(
+        bloc.state.effect,
+        const TransactionEditorValidationFailed(
+          TransactionEditorBloc.accountRequiredKey,
+        ),
+      );
+
+      bloc
+        ..add(const TransactionEditorEffectCleared())
+        ..add(const TransactionEditorTypeChanged(TransactionTypes.deposit))
+        ..add(
+          const TransactionEditorSubmitRequested(fallbackDescription: 'Income'),
+        );
+      await pumpEventQueue();
+      expect(
+        bloc.state.effect,
+        const TransactionEditorValidationFailed(
+          TransactionEditorBloc.accountRequiredKey,
+        ),
+      );
+
+      bloc
+        ..add(const TransactionEditorEffectCleared())
+        ..add(
+          const TransactionEditorTypeChanged(TransactionTypes.reconciliation),
+        )
+        ..add(
+          const TransactionEditorSubmitRequested(
+            fallbackDescription: 'Reconcile',
+          ),
+        );
+      await pumpEventQueue();
+      expect(
+        bloc.state.effect,
+        const TransactionEditorValidationFailed(
+          TransactionEditorBloc.accountRequiredKey,
+        ),
+      );
+    });
+
+    test('validates incompatible transfer pair, cross-currency foreign requirement, and currency sync',
+        () async {
+      const liabilityAcc = EditorAccountOption(
+        id: 'acc-liab',
+        name: 'Credit Card',
+        type: FireflyAccountTypes.liability,
+        currencyCode: 'USD',
+        currencySymbol: r'$',
+      );
+      const eurAcc = EditorAccountOption(
+        id: 'acc-eur',
+        name: 'Euro Bank',
+        type: FireflyAccountTypes.asset,
+        currencyCode: 'EUR',
+        currencySymbol: '€',
+        currencyDecimalPlaces: 2,
+      );
+      const mixedDefaults = EditorDefaults(
+        lastType: TransactionTypes.transfer,
+        lastSourceId: 'acc-1',
+        lastDestinationId: 'acc-liab',
+        currencyCode: 'USD',
+        currencySymbol: r'$',
+        accounts: <EditorAccountOption>[accountA, liabilityAcc, eurAcc],
+        categories: <EditorCategoryOption>[categoryFood],
+        mruCategories: <EditorCategoryOption>[categoryFood],
+      );
+
+      final bloc = TransactionEditorBloc(repo);
+      addTearDown(bloc.close);
+
+      bloc
+        ..add(
+          const TransactionEditorInitialized(
+            defaults: mixedDefaults,
+            existing: null,
+            isEditing: false,
+            isDuplicate: false,
+            isReadOnlySplit: false,
+          ),
+        )
+        ..add(const TransactionEditorDigitPressed('5'))
+        ..add(
+          const TransactionEditorSubmitRequested(
+            fallbackDescription: 'Transfer',
+          ),
+        );
+      await pumpEventQueue();
+      expect(
+        bloc.state.effect,
+        const TransactionEditorValidationFailed(
+          TransactionEditorBloc.transferIncompatibleAccountsKey,
+        ),
+      );
+
+      bloc
+        ..add(const TransactionEditorEffectCleared())
+        ..add(
+          const TransactionEditorAccountSelected(
+            isSource: false,
+            accountId: 'acc-eur',
+          ),
+        )
+        ..add(
+          const TransactionEditorSubmitRequested(
+            fallbackDescription: 'Transfer',
+          ),
+        );
+      await pumpEventQueue();
+      expect(
+        bloc.state.effect,
+        const TransactionEditorValidationFailed(
+          TransactionEditorBloc.transferForeignCurrencyRequiredKey,
+        ),
+      );
+
+      bloc
+        ..add(const TransactionEditorEffectCleared())
+        ..add(
+          const TransactionEditorForeignCurrencyChanged(
+            amountMinor: 450,
+            currencyCode: 'EUR',
+            currencySymbol: '€',
+            decimalPlaces: 2,
+          ),
+        )
+        ..add(
+          const TransactionEditorSubmitRequested(
+            fallbackDescription: 'Transfer',
+          ),
+        );
+      await pumpEventQueue();
+      expect(bloc.state.effect, isA<TransactionEditorSubmitReady>());
+
+      // Switching primary account syncs currencyCode/symbol/decimalPlaces
+      bloc.add(
+        const TransactionEditorAccountSelected(
+          isSource: true,
+          accountId: 'acc-eur',
+        ),
+      );
+      await pumpEventQueue();
+      expect(bloc.state.currencyCode, 'EUR');
+      expect(bloc.state.currencySymbol, '€');
+      bloc.add(const TransactionEditorTypeChanged(TransactionTypes.deposit));
+      await pumpEventQueue();
+      expect(bloc.state.currencyCode, 'EUR');
+    });
+
+    test('enforces amount limit on main amount and split lines', () async {
+      final bloc = TransactionEditorBloc(repo);
+      addTearDown(bloc.close);
+
+      bloc.add(
+        const TransactionEditorInitialized(
+          defaults: defaults,
+          existing: null,
+          isEditing: false,
+          isDuplicate: false,
+          isReadOnlySplit: false,
+        ),
+      );
+      for (final ch in '10019092020'.split('')) {
+        bloc.add(TransactionEditorDigitPressed(ch));
+      }
+      bloc.add(
+        const TransactionEditorSubmitRequested(fallbackDescription: 'Expense'),
+      );
+      await pumpEventQueue();
+      expect(bloc.state.amountError, TransactionEditorBloc.amountTooLargeKey);
+
+      bloc
+        ..add(const TransactionEditorExpressionCleared())
+        ..add(const TransactionEditorDigitPressed('5'))
+        ..add(const TransactionEditorSplitAdded());
+      await pumpEventQueue();
+      final splitId = bloc.state.splitLines.single.id;
+      bloc
+        ..add(
+          TransactionEditorSplitAmountChanged(
+            splitId: splitId,
+            amountExpression: '10019092020.00',
+          ),
+        )
+        ..add(
+          const TransactionEditorSubmitRequested(
+            fallbackDescription: 'Expense',
+          ),
+        );
+      await pumpEventQueue();
+      expect(bloc.state.amountError, TransactionEditorBloc.amountTooLargeKey);
+    });
+
+    test('locks type/account/foreign/amount when reconciled and synced until toggled off',
+        () async {
+      final reconciledTx = existingWithdrawal.copyWith(
+        remoteId: 'remote-99',
+        reconciled: true,
+      );
+      final bloc = TransactionEditorBloc(repo);
+      addTearDown(bloc.close);
+
+      bloc.add(
+        TransactionEditorInitialized(
+          defaults: defaults,
+          existing: reconciledTx,
+          isEditing: true,
+          isDuplicate: false,
+          isReadOnlySplit: false,
+        ),
+      );
+      await pumpEventQueue();
+      expect(bloc.state.isReconciledLocked, isTrue);
+
+      bloc
+        ..add(const TransactionEditorTypeChanged(TransactionTypes.deposit))
+        ..add(
+          const TransactionEditorAccountSelected(
+            isSource: true,
+            accountId: 'acc-2',
+          ),
+        )
+        ..add(
+          const TransactionEditorForeignCurrencyChanged(
+            amountMinor: 100,
+            currencyCode: 'EUR',
+            currencySymbol: '€',
+            decimalPlaces: 2,
+          ),
+        )
+        ..add(const TransactionEditorDigitPressed('9'))
+        ..add(const TransactionEditorCounterpartyChanged('Blocked Shop'))
+        ..add(const TransactionEditorDescriptionChanged('Allowed desc'));
+      await pumpEventQueue();
+
+      expect(bloc.state.type, TransactionTypes.withdrawal);
+      expect(bloc.state.sourceAccountId, 'acc-1');
+      expect(bloc.state.foreignCurrencyCode, isNull);
+      expect(bloc.state.calculatorExpression, '42.50');
+      expect(bloc.state.counterpartyName, isNull);
+      expect(bloc.state.description, 'Allowed desc');
+
+      bloc
+        ..add(const TransactionEditorReconciledChanged(false))
+        ..add(const TransactionEditorCounterpartyChanged('Unlocked Shop'))
+        ..add(const TransactionEditorDigitPressed('9'));
+      await pumpEventQueue();
+
+      expect(bloc.state.isReconciledLocked, isFalse);
+      expect(bloc.state.counterpartyName, 'Unlocked Shop');
+      expect(bloc.state.calculatorExpression, '42.509');
+    });
+
+    test('clamps unchanged over-limit description on edit and propagates counterparty to splits',
+        () async {
+      final longDesc = 'a' * 1200;
+      final longExisting = existingWithdrawal.copyWith(description: longDesc);
+      final editBloc = TransactionEditorBloc(repo);
+      addTearDown(editBloc.close);
+
+      editBloc
+        ..add(
+          TransactionEditorInitialized(
+            defaults: defaults,
+            existing: longExisting,
+            isEditing: true,
+            isDuplicate: false,
+            isReadOnlySplit: false,
+          ),
+        )
+        ..add(
+          const TransactionEditorSubmitRequested(fallbackDescription: 'Expense'),
+        );
+      await pumpEventQueue();
+      final editDraft =
+          (editBloc.state.effect! as TransactionEditorSubmitReady).draft;
+      expect(editDraft.description.length, FireflyTextUtils.maxDescriptionLength);
+
+      List<TransactionDraft>? splitDrafts;
+      when(() => repo.createSplitWithdrawal(any())).thenAnswer((inv) async {
+        splitDrafts = inv.positionalArguments.first as List<TransactionDraft>;
+        return Right(<TransactionEntity>[
+          existingWithdrawal.copyWith(
+            localId: 's-1',
+            transactionJournalId: '',
+          ),
+        ]);
+      });
+      final splitBloc = TransactionEditorBloc(repo);
+      addTearDown(splitBloc.close);
+
+      splitBloc
+        ..add(
+          const TransactionEditorInitialized(
+            defaults: defaults,
+            existing: null,
+            isEditing: false,
+            isDuplicate: false,
+            isReadOnlySplit: false,
+          ),
+        )
+        ..add(const TransactionEditorDigitPressed('10'))
+        ..add(const TransactionEditorCounterpartyChanged('Corner Market'))
+        ..add(const TransactionEditorSplitAdded());
+      await pumpEventQueue();
+      final splitId = splitBloc.state.splitLines.single.id;
+      splitBloc
+        ..add(
+          TransactionEditorSplitAmountChanged(
+            splitId: splitId,
+            amountExpression: '4',
+          ),
+        )
+        ..add(
+          const TransactionEditorSubmitRequested(fallbackDescription: 'Expense'),
+        );
+      await pumpEventQueue();
+
+      expect(splitBloc.state.effect, const TransactionEditorSplitSaved('s-1'));
+      expect(splitDrafts, hasLength(2));
+      expect(splitDrafts![1].destinationName, 'Corner Market');
+      expect(splitDrafts![1].destinationType, FireflyAccountTypes.expense);
     });
   });
 }

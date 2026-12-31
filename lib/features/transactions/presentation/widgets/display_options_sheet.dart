@@ -1,5 +1,4 @@
 import 'package:amberfly/core/theme/amberfly_theme_extension.dart';
-import 'package:amberfly/core/theme/app_colors.dart';
 import 'package:amberfly/core/theme/app_spacing.dart';
 import 'package:amberfly/core/utils/period_utils.dart';
 import 'package:amberfly/shared/widgets/floating_grain_sheet.dart';
@@ -39,11 +38,8 @@ class DisplayOptionsSheet extends StatefulWidget {
     required bool showTotal,
     required bool carryOver,
   }) {
-    return showModalBottomSheet<DisplayOptionsResult>(
+    return showFloatingGrainSheet<DisplayOptionsResult>(
       context: context,
-      useRootNavigator: true,
-      backgroundColor: AppColors.transparent,
-      isScrollControlled: true,
       builder: (_) => DisplayOptionsSheet(
         initialMode: mode,
         initialShowTotal: showTotal,
@@ -105,13 +101,15 @@ class _DisplayOptionsSheetState extends State<DisplayOptionsSheet> {
     final palette = AmberflyThemeExtension.of(context);
     final textTheme = Theme.of(context).textTheme;
     return FloatingGrainSheet(
+      maxHeightFactor: 0.72,
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.s20,
         AppSpacing.s0,
         AppSpacing.s20,
         AppSpacing.s20,
       ),
-      child: Column(
+      child: SingleChildScrollView(
+        child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -216,6 +214,7 @@ class _DisplayOptionsSheetState extends State<DisplayOptionsSheet> {
             ],
           ),
         ],
+      ),
       ),
     );
   }

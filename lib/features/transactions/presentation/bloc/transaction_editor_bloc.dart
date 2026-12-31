@@ -52,7 +52,19 @@ class TransactionEditorBloc
   static const Set<String> _operators = <String>{'+', '-', '×', '÷'};
   static final RegExp _operatorSplit = RegExp(r'[+\-×÷]');
   static const String amountInvalidKey = 'transactions.amount_invalid';
+  static const String amountTooLargeKey = 'transactions.amount_too_large';
+  static const String accountRequiredKey = 'transactions.account_required';
   static const String sameAccountErrorKey = 'transactions.same_account_error';
+  static const String transferIncompatibleAccountsKey =
+      'transactions.transfer_incompatible_accounts';
+  static const String transferForeignCurrencyRequiredKey =
+      'transactions.transfer_foreign_currency_required';
+
+  EditorAccountOption? _findAccount(String? id) {
+    if (id == null) return null;
+    final accounts = state.defaults?.accounts ?? const <EditorAccountOption>[];
+    return accounts.where((a) => a.id == id).firstOrNull;
+  }
 
   final TransactionsRepository _transactionsRepository;
   int _nextSplitSeq = 0;
@@ -251,13 +263,21 @@ class TransactionEditorBloc
     TransactionEditorTypeChanged event,
     Emitter<TransactionEditorState> emit,
   ) {
-    if (state.isReadOnlySplit) return;
+    if (state.isReadOnlySplit || state.isReconciledLocked) return;
     final isWithdrawal = event.type == TransactionTypes.withdrawal;
+    final isDeposit = event.type == TransactionTypes.deposit;
     final isTransfer = event.type == TransactionTypes.transfer;
     final isReconciliation = event.type == TransactionTypes.reconciliation;
+    final primaryAccount = _findAccount(
+      isDeposit ? state.destinationAccountId : state.sourceAccountId,
+    );
     emit(
       state.copyWith(
         type: event.type,
+        currencyCode: primaryAccount?.currencyCode ?? state.currencyCode,
+        currencySymbol: primaryAccount?.currencySymbol ?? state.currencySymbol,
+        decimalPlaces:
+            primaryAccount?.currencyDecimalPlaces ?? state.decimalPlaces,
         categoryId: isReconciliation ? null : state.categoryId,
         budgetId: isWithdrawal ? state.budgetId : null,
         budgetName: isWithdrawal ? state.budgetName : null,
@@ -282,12 +302,20 @@ class TransactionEditorBloc
     TransactionEditorAccountSelected event,
     Emitter<TransactionEditorState> emit,
   ) {
-    if (state.isReadOnlySplit) return;
-    if (event.isSource) {
-      emit(state.copyWith(sourceAccountId: event.accountId));
-    } else {
-      emit(state.copyWith(destinationAccountId: event.accountId));
-    }
+    if (state.isReadOnlySplit || state.isReconciledLocked) return;
+    final isPrimary = event.isSource ? !state.isDeposit : state.isDeposit;
+    final selected = isPrimary ? _findAccount(event.accountId) : null;
+    emit(
+      state.copyWith(
+        sourceAccountId:
+            event.isSource ? event.accountId : state.sourceAccountId,
+        destinationAccountId:
+            event.isSource ? state.destinationAccountId : event.accountId,
+        currencyCode: selected?.currencyCode ?? state.currencyCode,
+        currencySymbol: selected?.currencySymbol ?? state.currencySymbol,
+        decimalPlaces: selected?.currencyDecimalPlaces ?? state.decimalPlaces,
+      ),
+    );
   }
 
   void _onCategorySelected(
@@ -328,7 +356,7 @@ class TransactionEditorBloc
     TransactionEditorForeignCurrencyChanged event,
     Emitter<TransactionEditorState> emit,
   ) {
-    if (state.isReadOnlySplit) return;
+    if (state.isReadOnlySplit || state.isReconciledLocked) return;
     emit(
       state.copyWith(
         foreignAmountMinor: event.amountMinor,
@@ -343,7 +371,7 @@ class TransactionEditorBloc
     TransactionEditorCounterpartyChanged event,
     Emitter<TransactionEditorState> emit,
   ) {
-    if (state.isReadOnlySplit) return;
+    if (state.isReadOnlySplit || state.isReconciledLocked) return;
     final trimmed = event.name?.trim();
     emit(
       state.copyWith(
@@ -491,6 +519,7 @@ class TransactionEditorBloc
     TransactionEditorSplitAmountChanged event,
     Emitter<TransactionEditorState> emit,
   ) {
+    if (state.isReconciledLocked) return;
     _updateSplitLine(
       emit,
       event.splitId,
@@ -598,7 +627,7 @@ class TransactionEditorBloc
     TransactionEditorDigitPressed event,
     Emitter<TransactionEditorState> emit,
   ) {
-    if (state.isReadOnlySplit) return;
+    if (state.isReadOnlySplit || state.isReconciledLocked) return;
     final expr = state.calculatorExpression;
     emit(
       state.copyWith(
@@ -613,7 +642,9 @@ class TransactionEditorBloc
     Emitter<TransactionEditorState> emit,
   ) {
     final expr = state.calculatorExpression;
-    if (state.isReadOnlySplit || expr.isEmpty) return;
+    if (state.isReadOnlySplit || state.isReconciledLocked || expr.isEmpty) {
+      return;
+    }
     final lastChar = expr[expr.length - 1];
     final next = _operators.contains(lastChar)
         ? '${expr.substring(0, expr.length - 1)}${event.operatorSymbol}'
@@ -630,7 +661,7 @@ class TransactionEditorBloc
     TransactionEditorDecimalPressed event,
     Emitter<TransactionEditorState> emit,
   ) {
-    if (state.isReadOnlySplit) return;
+    if (state.isReadOnlySplit || state.isReconciledLocked) return;
     final expr = state.calculatorExpression;
     final currentSegment = expr.split(_operatorSplit).last;
     if (currentSegment.contains('.')) return;
@@ -647,7 +678,9 @@ class TransactionEditorBloc
     Emitter<TransactionEditorState> emit,
   ) {
     final expr = state.calculatorExpression;
-    if (state.isReadOnlySplit || expr.isEmpty) return;
+    if (state.isReadOnlySplit || state.isReconciledLocked || expr.isEmpty) {
+      return;
+    }
     emit(
       state.copyWith(
         calculatorExpression: expr.substring(0, expr.length - 1),
@@ -660,7 +693,11 @@ class TransactionEditorBloc
     TransactionEditorExpressionCleared event,
     Emitter<TransactionEditorState> emit,
   ) {
-    if (state.isReadOnlySplit || state.calculatorExpression.isEmpty) return;
+    if (state.isReadOnlySplit ||
+        state.isReconciledLocked ||
+        state.calculatorExpression.isEmpty) {
+      return;
+    }
     emit(
       state.copyWith(
         calculatorExpression: '',
@@ -674,7 +711,11 @@ class TransactionEditorBloc
     Emitter<TransactionEditorState> emit,
   ) {
     final expr = state.calculatorExpression;
-    if (state.isReadOnlySplit || !CalcExpression.hasOperator(expr)) return;
+    if (state.isReadOnlySplit ||
+        state.isReconciledLocked ||
+        !CalcExpression.hasOperator(expr)) {
+      return;
+    }
     final evaluated = CalcExpression.evaluateToDecimalString(
       expr,
       decimalPlaces: state.decimalPlaces,
@@ -702,9 +743,22 @@ class TransactionEditorBloc
       emit(state.copyWith(amountError: amountInvalidKey));
       return;
     }
+    if (!FireflyTextUtils.isAmountWithinLimit(
+      amountMinor,
+      decimalPlaces: state.decimalPlaces,
+    )) {
+      emit(state.copyWith(amountError: amountTooLargeKey));
+      return;
+    }
+
+    final categories =
+        state.defaults?.categories ?? const <EditorCategoryOption>[];
+
+    final source = _findAccount(state.sourceAccountId);
+    final dest = _findAccount(state.destinationAccountId);
 
     if (state.isTransfer) {
-      if (state.sourceAccountId == null || state.destinationAccountId == null) {
+      if (source == null || dest == null) {
         emit(
           state.copyWith(
             effect: const TransactionEditorValidationFailed(
@@ -714,7 +768,7 @@ class TransactionEditorBloc
         );
         return;
       }
-      if (state.sourceAccountId == state.destinationAccountId) {
+      if (source.id == dest.id) {
         emit(
           state.copyWith(
             effect: const TransactionEditorValidationFailed(sameAccountErrorKey),
@@ -722,35 +776,72 @@ class TransactionEditorBloc
         );
         return;
       }
+      if (!FireflyAccountTypes.canTransferBetween(source.type, dest.type)) {
+        emit(
+          state.copyWith(
+            effect: const TransactionEditorValidationFailed(
+              transferIncompatibleAccountsKey,
+            ),
+          ),
+        );
+        return;
+      }
+      if (source.currencyCode != dest.currencyCode &&
+          (!state.hasForeignCurrency ||
+              state.foreignCurrencyCode != dest.currencyCode)) {
+        emit(
+          state.copyWith(
+            effect: const TransactionEditorValidationFailed(
+              transferForeignCurrencyRequiredKey,
+            ),
+          ),
+        );
+        return;
+      }
+    } else if (state.isDeposit) {
+      if (dest == null) {
+        emit(
+          state.copyWith(
+            effect: const TransactionEditorValidationFailed(accountRequiredKey),
+          ),
+        );
+        return;
+      }
+    } else if (source == null) {
+      emit(
+        state.copyWith(
+          effect: const TransactionEditorValidationFailed(accountRequiredKey),
+        ),
+      );
+      return;
     }
 
-    final accounts = state.defaults?.accounts ?? const <EditorAccountOption>[];
-    final categories =
-        state.defaults?.categories ?? const <EditorCategoryOption>[];
-
-    final source =
-        accounts.where((a) => a.id == state.sourceAccountId).firstOrNull;
-    final dest =
-        accounts.where((a) => a.id == state.destinationAccountId).firstOrNull;
     final category =
         categories.where((c) => c.id == state.categoryId).firstOrNull;
     final budget =
         state.budgets.where((b) => b.id == state.budgetId).firstOrNull;
 
-    final trimmedNotes = state.notes.trim();
+    final clampedNotes = FireflyTextUtils.clampNotes(state.notes);
     final description = state.isReconciliation &&
             state.description.trim().isEmpty &&
-            trimmedNotes.isEmpty
-        ? FireflyTextUtils.sanitizeDescription(
+            clampedNotes.isEmpty
+        ? FireflyTextUtils.clampDescription(
             '${source?.name ?? 'Account'} reconciliation (${state.currencyCode})',
           )
         : _resolveDescription(
             category: category,
-            trimmedNotes: trimmedNotes,
+            trimmedNotes: clampedNotes,
             fallbackDescription: event.fallbackDescription,
           );
 
-    final counterparty = state.counterpartyName?.trim();
+    final rawCounterparty = state.counterpartyName?.trim();
+    final clampedCounterparty =
+        (rawCounterparty == null || rawCounterparty.isEmpty)
+            ? null
+            : FireflyTextUtils.clampShortName(rawCounterparty);
+    final hasCounterparty =
+        clampedCounterparty != null && clampedCounterparty.isNotEmpty;
+    final clampedTags = FireflyTextUtils.clampTags(state.tags);
     final draft = TransactionDraft(
       type: state.type,
       date: state.date ?? DateTime.now(),
@@ -770,28 +861,23 @@ class TransactionEditorBloc
       foreignCurrencyDecimalPlaces: state.hasForeignCurrency
           ? state.foreignCurrencyDecimalPlaces
           : null,
-      sourceId: state.isDeposit && counterparty != null && counterparty.isNotEmpty
-          ? null
-          : source?.id,
-      sourceName: state.isDeposit && counterparty != null && counterparty.isNotEmpty
-          ? counterparty
-          : source?.name,
-      sourceType: state.isDeposit && counterparty != null && counterparty.isNotEmpty
+      sourceId: state.isDeposit && hasCounterparty ? null : source?.id,
+      sourceName:
+          state.isDeposit && hasCounterparty ? clampedCounterparty : source?.name,
+      sourceType: state.isDeposit && hasCounterparty
           ? FireflyAccountTypes.revenue
           : source?.type,
       destinationId: state.isReconciliation
           ? null
-          : (state.isWithdrawal && counterparty != null && counterparty.isNotEmpty
-              ? null
-              : dest?.id),
+          : (state.isWithdrawal && hasCounterparty ? null : dest?.id),
       destinationName: state.isReconciliation
           ? null
-          : (state.isWithdrawal && counterparty != null && counterparty.isNotEmpty
-              ? counterparty
+          : (state.isWithdrawal && hasCounterparty
+              ? clampedCounterparty
               : dest?.name),
       destinationType: state.isReconciliation
           ? null
-          : (state.isWithdrawal && counterparty != null && counterparty.isNotEmpty
+          : (state.isWithdrawal && hasCounterparty
               ? FireflyAccountTypes.expense
               : dest?.type),
       categoryId: (state.isTransfer || state.isReconciliation) ? null : category?.id,
@@ -804,8 +890,8 @@ class TransactionEditorBloc
       piggyBankId: state.isTransfer ? state.piggyBankId : null,
       piggyBankName: state.isTransfer ? state.piggyBankName : null,
       description: description,
-      notes: trimmedNotes.isEmpty ? null : trimmedNotes,
-      tags: state.tags,
+      notes: clampedNotes.isEmpty ? null : clampedNotes,
+      tags: clampedTags,
       reconciled: state.reconciled || state.isReconciliation,
     );
 
@@ -827,11 +913,18 @@ class TransactionEditorBloc
           emit(state.copyWith(amountError: amountInvalidKey));
           return;
         }
+        if (!FireflyTextUtils.isAmountWithinLimit(
+          lineAmount,
+          decimalPlaces: state.decimalPlaces,
+        )) {
+          emit(state.copyWith(amountError: amountTooLargeKey));
+          return;
+        }
         final lineCategory =
             categories.where((c) => c.id == line.categoryId).firstOrNull;
         final lineBudget =
             state.budgets.where((b) => b.id == line.budgetId).firstOrNull;
-        final lineNotes = line.notes.trim();
+        final lineNotes = FireflyTextUtils.clampNotes(line.notes);
         splitEntries.add(
           (
             localId: isMultiSplitEdit ? line.localId : null,
@@ -845,6 +938,9 @@ class TransactionEditorBloc
               sourceId: source?.id,
               sourceName: source?.name,
               sourceType: source?.type,
+              destinationId: draft.destinationId,
+              destinationName: draft.destinationName,
+              destinationType: draft.destinationType,
               categoryId: lineCategory?.id ?? line.categoryId,
               categoryName: lineCategory?.name ?? line.categoryName,
               budgetId: line.budgetId,
@@ -852,7 +948,7 @@ class TransactionEditorBloc
                   (line.budgetId != null ? line.budgetName : null),
               description: description,
               notes: lineNotes.isEmpty ? null : lineNotes,
-              tags: state.tags,
+              tags: clampedTags,
               reconciled: state.reconciled,
             ),
           ),
@@ -881,12 +977,19 @@ class TransactionEditorBloc
             effect: TransactionEditorSplitSaveFailed(error.displayMessage),
           ),
         ),
-        (_) => emit(
-          state.copyWith(
-            isSubmittingSplits: false,
-            effect: const TransactionEditorSplitSaved(),
-          ),
-        ),
+        (saved) {
+          final primaryId = saved.isNotEmpty
+              ? ((saved.first.transactionJournalId?.isNotEmpty ?? false)
+                  ? saved.first.transactionJournalId!
+                  : saved.first.localId)
+              : '';
+          emit(
+            state.copyWith(
+              isSubmittingSplits: false,
+              effect: TransactionEditorSplitSaved(primaryId),
+            ),
+          );
+        },
       );
       return;
     }
@@ -918,29 +1021,25 @@ class TransactionEditorBloc
         !state.isDuplicate &&
         state.existing != null &&
         state.description == state.existing!.description) {
-      return state.existing!.description;
+      return FireflyTextUtils.clampDescription(state.existing!.description);
     }
 
     final explicitDescription = state.description.trim();
     if (explicitDescription.isNotEmpty) {
-      return FireflyTextUtils.sanitizeDescription(explicitDescription);
+      return FireflyTextUtils.clampDescription(explicitDescription);
     }
 
     if (trimmedNotes.isNotEmpty) {
-      final firstLine = trimmedNotes
-          .split('\n')
-          .map((l) => l.trim())
-          .firstWhere((l) => l.isNotEmpty, orElse: () => '');
-      if (firstLine.isNotEmpty) {
-        final clean = FireflyTextUtils.sanitizeDescription(firstLine);
-        return clean.length > 120 ? clean.substring(0, 120) : clean;
+      final derived = FireflyTextUtils.deriveDescriptionFromNotes(trimmedNotes);
+      if (derived.isNotEmpty) {
+        return derived;
       }
     }
 
     if (!state.isTransfer && !state.isReconciliation && category != null) {
-      return FireflyTextUtils.sanitizeDescription(category.name);
+      return FireflyTextUtils.clampDescription(category.name);
     }
 
-    return FireflyTextUtils.sanitizeDescription(fallbackDescription);
+    return FireflyTextUtils.clampDescription(fallbackDescription);
   }
 }

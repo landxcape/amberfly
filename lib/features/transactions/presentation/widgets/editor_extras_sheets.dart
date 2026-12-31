@@ -1,5 +1,5 @@
+import 'package:amberfly/core/constants/domain_constants.dart';
 import 'package:amberfly/core/theme/amberfly_theme_extension.dart';
-import 'package:amberfly/core/theme/app_colors.dart';
 import 'package:amberfly/core/theme/app_radius.dart';
 import 'package:amberfly/core/theme/app_spacing.dart';
 import 'package:amberfly/core/utils/money_utils.dart';
@@ -44,11 +44,8 @@ class PiggyBankPickerSheet extends StatelessWidget {
     required List<EditorPiggyBankOption> piggyBanks,
     String? selectedId,
   }) {
-    return showModalBottomSheet<PiggyBankPickerResult>(
+    return showFloatingGrainSheet<PiggyBankPickerResult>(
       context: context,
-      useRootNavigator: true,
-      backgroundColor: AppColors.transparent,
-      isScrollControlled: true,
       builder: (_) => PiggyBankPickerSheet(
         piggyBanks: piggyBanks,
         selectedId: selectedId,
@@ -63,6 +60,7 @@ class PiggyBankPickerSheet extends StatelessWidget {
     final dividerColor = palette.border.withValues(alpha: 0.45);
 
     return FloatingGrainSheet(
+      maxHeightFactor: 0.72,
       padding: const EdgeInsets.only(bottom: AppSpacing.s12),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -182,11 +180,8 @@ class ForeignCurrencySheet extends StatefulWidget {
     String? initialCode,
     int? initialAmountMinor,
   }) {
-    return showModalBottomSheet<ForeignCurrencyResult>(
+    return showFloatingGrainSheet<ForeignCurrencyResult>(
       context: context,
-      useRootNavigator: true,
-      backgroundColor: AppColors.transparent,
-      isScrollControlled: true,
       builder: (_) => ForeignCurrencySheet(
         currencies: currencies,
         primaryCurrencyCode: primaryCurrencyCode,
@@ -203,6 +198,7 @@ class ForeignCurrencySheet extends StatefulWidget {
 class _ForeignCurrencySheetState extends State<ForeignCurrencySheet> {
   late final TextEditingController _amountController;
   late String _selectedCode;
+  String? _amountError;
 
   List<EditorCurrencyOption> get _candidates {
     final filtered = widget.currencies
@@ -254,6 +250,13 @@ class _ForeignCurrencySheetState extends State<ForeignCurrencySheet> {
       Navigator.of(context).pop(const ForeignCurrencyResult());
       return;
     }
+    if (!FireflyTextUtils.isAmountWithinLimit(
+      minor,
+      decimalPlaces: curr.decimalPlaces,
+    )) {
+      setState(() => _amountError = 'transactions.amount_too_large'.tr());
+      return;
+    }
     Navigator.of(context).pop(
       ForeignCurrencyResult(
         amountMinor: minor,
@@ -268,18 +271,17 @@ class _ForeignCurrencySheetState extends State<ForeignCurrencySheet> {
   Widget build(BuildContext context) {
     final palette = AmberflyThemeExtension.of(context);
     final textTheme = Theme.of(context).textTheme;
-    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
     final curr = _selectedCurrency;
 
-    return Padding(
-      padding: EdgeInsets.only(bottom: bottomInset),
-      child: FloatingGrainSheet(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.screenHorizontal,
-          AppSpacing.s12,
-          AppSpacing.screenHorizontal,
-          AppSpacing.s16,
-        ),
+    return FloatingGrainSheet(
+      maxHeightFactor: 0.72,
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.screenHorizontal,
+        AppSpacing.s12,
+        AppSpacing.screenHorizontal,
+        AppSpacing.s16,
+      ),
+      child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -312,7 +314,10 @@ class _ForeignCurrencySheetState extends State<ForeignCurrencySheet> {
                       label: Text('${c.code} ${c.symbol}'),
                       selected: c.code == _selectedCode,
                       shape: const StadiumBorder(),
-                      onSelected: (_) => setState(() => _selectedCode = c.code),
+                      onSelected: (_) => setState(() {
+                        _selectedCode = c.code;
+                        _amountError = null;
+                      }),
                     ),
                 ],
               ),
@@ -322,9 +327,15 @@ class _ForeignCurrencySheetState extends State<ForeignCurrencySheet> {
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
               autofocus: true,
+              onChanged: (_) {
+                if (_amountError != null) {
+                  setState(() => _amountError = null);
+                }
+              },
               decoration: InputDecoration(
                 prefixText: curr != null ? '${curr.symbol} ' : null,
                 hintText: '0.00',
+                errorText: _amountError,
                 border: OutlineInputBorder(
                   borderRadius: AppRadius.br12,
                 ),

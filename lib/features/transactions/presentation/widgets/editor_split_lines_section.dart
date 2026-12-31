@@ -8,6 +8,7 @@ class EditorSplitLinesSection extends StatelessWidget {
     required this.budgets,
     required this.currencySymbol,
     required this.enabled,
+    this.amountEnabled = true,
     required this.onAmountChanged,
     required this.onNotesChanged,
     required this.onPickCategory,
@@ -20,6 +21,7 @@ class EditorSplitLinesSection extends StatelessWidget {
   final List<EditorBudgetOption> budgets;
   final String currencySymbol;
   final bool enabled;
+  final bool amountEnabled;
   final void Function(String splitId, String value) onAmountChanged;
   final void Function(String splitId, String value) onNotesChanged;
   final ValueChanged<EditorSplitLine> onPickCategory;
@@ -51,6 +53,7 @@ class EditorSplitLinesSection extends StatelessWidget {
             showBudgetPicker: budgets.isNotEmpty || splitLines[i].hasBudgetId,
             currencySymbol: currencySymbol,
             enabled: enabled,
+            amountEnabled: amountEnabled,
             onAmountChanged: (v) => onAmountChanged(splitLines[i].id, v),
             onNotesChanged: (v) => onNotesChanged(splitLines[i].id, v),
             onPickCategory: () => onPickCategory(splitLines[i]),
@@ -73,6 +76,7 @@ class _SplitLineCard extends StatefulWidget {
     required this.showBudgetPicker,
     required this.currencySymbol,
     required this.enabled,
+    required this.amountEnabled,
     required this.onAmountChanged,
     required this.onNotesChanged,
     required this.onPickCategory,
@@ -87,6 +91,7 @@ class _SplitLineCard extends StatefulWidget {
   final bool showBudgetPicker;
   final String currencySymbol;
   final bool enabled;
+  final bool amountEnabled;
   final ValueChanged<String> onAmountChanged;
   final ValueChanged<String> onNotesChanged;
   final VoidCallback onPickCategory;
@@ -130,19 +135,22 @@ class _SplitLineCardState extends State<_SplitLineCard> {
         children: [
           Row(
             children: [
-              Text(
-                'transactions.split_line_title'.tr(
-                  namedArgs: <String, String>{'index': '${widget.index}'},
-                ),
-                style: textTheme.labelSmall?.copyWith(
-                  color: palette.textSecondary,
-                  fontWeight: FontWeight.w600,
+              Expanded(
+                child: Text(
+                  'transactions.split_line_title'.tr(
+                    namedArgs: <String, String>{'index': '${widget.index}'},
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.labelSmall?.copyWith(
+                    color: palette.textSecondary,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
-              const Spacer(),
               SizedBox(
                 width: AppSpacing.minTouchTarget,
-                height: AppSpacing.s24,
+                height: AppSpacing.minTouchTarget,
                 child: IconButton(
                   padding: EdgeInsets.zero,
                   iconSize: AppSpacing.iconSm,
@@ -163,7 +171,7 @@ class _SplitLineCardState extends State<_SplitLineCard> {
                 flex: 2,
                 child: TextField(
                   controller: _amountController,
-                  enabled: widget.enabled,
+                  enabled: widget.enabled && widget.amountEnabled,
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
                   textInputAction: TextInputAction.next,

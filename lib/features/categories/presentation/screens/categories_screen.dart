@@ -9,6 +9,7 @@ import 'package:amberfly/features/categories/presentation/bloc/categories_event.
 import 'package:amberfly/features/categories/presentation/bloc/categories_state.dart';
 import 'package:amberfly/features/categories/presentation/widgets/category_list_tile.dart';
 import 'package:amberfly/features/categories/presentation/widgets/create_category_sheet.dart';
+import 'package:amberfly/shared/widgets/floating_grain_sheet.dart';
 import 'package:amberfly/shared/widgets/glass/floating_add_fab.dart';
 import 'package:amberfly/shared/widgets/layout/sliver_floating_chrome.dart';
 import 'package:refract_glass/refract_glass.dart';
@@ -142,11 +143,8 @@ class CategoriesScreen extends StatelessWidget {
 
   void _openCreateSheet(BuildContext context) {
     final bloc = context.read<CategoriesBloc>();
-    showModalBottomSheet<void>(
+    showFloatingGrainSheet<void>(
       context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
-      backgroundColor: AppColors.transparent,
       builder: (_) => CreateCategorySheet(
         onCreate: ({required name, color, notes, iconKey}) {
           bloc.add(
@@ -164,11 +162,8 @@ class CategoriesScreen extends StatelessWidget {
 
   void _openEditSheet(BuildContext context, CategoryEntity category) {
     final bloc = context.read<CategoriesBloc>();
-    showModalBottomSheet<void>(
+    showFloatingGrainSheet<void>(
       context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
-      backgroundColor: AppColors.transparent,
       builder: (_) => CreateCategorySheet(
         initialCategory: category,
         onCreate: ({required name, color, notes, iconKey}) {

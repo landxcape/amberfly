@@ -16,7 +16,7 @@ class EditorPickerTile extends StatelessWidget {
   final IconData icon;
   final Color iconColor;
   final bool hasValue;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -25,6 +25,7 @@ class EditorPickerTile extends StatelessWidget {
 
     return Semantics(
       button: true,
+      enabled: onTap != null,
       label: '$caption: $label',
       child: GrainSurface(
         color: palette.surface,
@@ -241,8 +242,8 @@ class EditorPickersSection extends StatelessWidget {
   final bool showBudgetPicker;
   final String budgetLabel;
   final bool hasBudgetId;
-  final VoidCallback onPickSourceAccount;
-  final VoidCallback onPickDestAccount;
+  final VoidCallback? onPickSourceAccount;
+  final VoidCallback? onPickDestAccount;
   final VoidCallback onPickCategory;
   final VoidCallback onPickBudget;
   final bool showBudgetRuleHint;

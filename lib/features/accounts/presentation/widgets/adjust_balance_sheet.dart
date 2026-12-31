@@ -1,5 +1,5 @@
+import 'package:amberfly/core/constants/domain_constants.dart';
 import 'package:amberfly/core/theme/amberfly_theme_extension.dart';
-import 'package:amberfly/core/theme/app_colors.dart';
 import 'package:amberfly/core/theme/app_radius.dart';
 import 'package:amberfly/core/theme/app_spacing.dart';
 import 'package:amberfly/core/utils/money_utils.dart';
@@ -14,12 +14,8 @@ Future<AdjustBalanceResult?> showAdjustBalanceSheet(
   BuildContext context, {
   required AccountEntity account,
 }) {
-  return showModalBottomSheet<AdjustBalanceResult>(
+  return showFloatingGrainSheet<AdjustBalanceResult>(
     context: context,
-    useRootNavigator: true,
-    isScrollControlled: true,
-    showDragHandle: false,
-    backgroundColor: AppColors.transparent,
     builder: (_) => _AdjustBalanceSheet(account: account),
   );
 }
@@ -67,13 +63,15 @@ class _AdjustBalanceSheetState extends State<_AdjustBalanceSheet> {
       decimalPlaces: account.currencyDecimalPlaces,
     );
     return FloatingGrainSheet(
+      maxHeightFactor: 0.82,
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.screenHorizontal,
         AppSpacing.s0,
         AppSpacing.screenHorizontal,
         AppSpacing.s20,
       ),
-      child: Column(
+      child: SingleChildScrollView(
+        child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -159,7 +157,15 @@ class _AdjustBalanceSheetState extends State<_AdjustBalanceSheet> {
                   final delta = parsedTarget == null
                       ? null
                       : parsedTarget - account.liveBalanceMinor;
-                  final canSubmit = parsedTarget != null && delta != null && delta != 0;
+                  final withinLimit = delta != null &&
+                      FireflyTextUtils.isAmountWithinLimit(
+                        delta.abs(),
+                        decimalPlaces: account.currencyDecimalPlaces,
+                      );
+                  final canSubmit = parsedTarget != null &&
+                      delta != null &&
+                      delta != 0 &&
+                      withinLimit;
 
                   final String deltaLabel;
                   final Color deltaColor;
@@ -169,9 +175,12 @@ class _AdjustBalanceSheetState extends State<_AdjustBalanceSheet> {
                   } else if (delta == 0) {
                     deltaLabel = 'account_detail.adjust_no_change'.tr();
                     deltaColor = palette.textSecondary;
+                  } else if (!withinLimit) {
+                    deltaLabel = 'account_detail.adjust_too_large'.tr();
+                    deltaColor = palette.expenseText;
                   } else {
                     final formattedDelta = MoneyUtils.format(
-                      delta!.abs(),
+                      delta.abs(),
                       currencyCode: account.currencyCode,
                       currencySymbol: account.currencySymbol,
                       decimalPlaces: account.currencyDecimalPlaces,
@@ -235,6 +244,7 @@ class _AdjustBalanceSheetState extends State<_AdjustBalanceSheet> {
               ),
             ],
           ),
+      ),
     );
   }
 }

@@ -32,11 +32,8 @@ class BudgetPickerSheet extends StatelessWidget {
     required List<EditorBudgetOption> budgets,
     required String? selectedBudgetId,
   }) {
-    return showModalBottomSheet<BudgetPickerResult>(
+    return showFloatingGrainSheet<BudgetPickerResult>(
       context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
-      backgroundColor: AppColors.transparent,
       builder: (_) => BudgetPickerSheet(
         budgets: budgets,
         selectedBudgetId: selectedBudgetId,

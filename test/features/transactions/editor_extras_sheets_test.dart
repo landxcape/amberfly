@@ -202,5 +202,62 @@ void main() {
       expect(result?.amountMinor, isNull);
       expect(result?.currencyCode, isNull);
     });
+
+    testWidgets('uses single keyboard inset, scrolls safely, and rejects over-limit amount',
+        (tester) async {
+      tester.view.physicalSize = const Size(412, 640);
+      tester.view.devicePixelRatio = 1.0;
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetViewInsets);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkFor('nordic'),
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => ForeignCurrencySheet.show(
+                  context,
+                  currencies: currencies,
+                  primaryCurrencyCode: 'USD',
+                ),
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+
+      // No double keyboard inset wrapper directly around FloatingGrainSheet.
+      final outerPadding = find.ancestor(
+        of: find.byType(ForeignCurrencySheet),
+        matching: find.byWidgetPredicate(
+          (w) =>
+              w is Padding &&
+              w.padding == const EdgeInsets.only(bottom: 300),
+        ),
+      );
+      expect(outerPadding, findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(ForeignCurrencySheet),
+          matching: find.byType(SingleChildScrollView),
+        ),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+
+      await tester.enterText(find.byType(TextField), '10019092020.00');
+      await tester.tap(find.text('common.save'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('transactions.amount_too_large'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
   });
 }

@@ -92,9 +92,8 @@ class _AccountDetailsView extends StatelessWidget {
       builder: (context, state) {
         final account =
             state is AccountDetailsLoaded ? state.account : null;
-        final canAdjust = account != null &&
-            (account.type == FireflyAccountTypes.asset ||
-                account.type == FireflyAccountTypes.cash);
+        final canAdjust =
+            account != null && account.type == FireflyAccountTypes.asset;
 
         final title = account?.name ?? 'account_detail.title'.tr();
         final header = Row(

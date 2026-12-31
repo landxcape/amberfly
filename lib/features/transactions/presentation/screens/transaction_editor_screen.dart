@@ -4,7 +4,6 @@ import 'package:amberfly/core/constants/domain_constants.dart';
 import 'package:amberfly/core/di/injection_container.dart';
 import 'package:amberfly/core/error/app_error.dart';
 import 'package:amberfly/core/theme/amberfly_theme_extension.dart';
-import 'package:amberfly/core/theme/app_radius.dart';
 import 'package:amberfly/core/theme/app_spacing.dart';
 import 'package:amberfly/features/transactions/domain/entities/transaction_entity.dart';
 import 'package:amberfly/features/transactions/domain/repositories/transactions_repository.dart';
@@ -68,6 +67,28 @@ class _TransactionEditorView extends StatelessWidget {
   bool get _isEditing => transactionId != null && transactionId!.isNotEmpty;
   bool get _isDuplicate => duplicateFromId != null && duplicateFromId!.isNotEmpty;
 
+  Future<void> _queueAttachmentsAndPop(
+    BuildContext context, {
+    required String? attachableId,
+    required List<({String sourceFilePath, String filename})> pending,
+  }) async {
+    if (attachableId != null && attachableId.isNotEmpty && pending.isNotEmpty) {
+      final repo = sl<TransactionsRepository>();
+      for (final att in pending) {
+        await repo.queueAttachmentUpload(
+          journalId: attachableId,
+          sourceFilePath: att.sourceFilePath,
+          filename: att.filename,
+        );
+      }
+    }
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('transactions.saved_local'.tr())),
+    );
+    context.pop(true);
+  }
+
   @override
   Widget build(BuildContext context) {
     final palette = AmberflyThemeExtension.of(context);
@@ -85,7 +106,7 @@ class _TransactionEditorView extends StatelessWidget {
                 if (prev is! TransactionsLoaded) return true;
                 return curr.effect != null && prev.effect != curr.effect;
               },
-              listener: (context, state) {
+              listener: (context, state) async {
                 if (state is! TransactionsLoaded) return;
                 final editorBloc = context.read<TransactionEditorBloc>();
                 if (!editorBloc.state.initialized) {
@@ -106,22 +127,17 @@ class _TransactionEditorView extends StatelessWidget {
                 if (effect == null) return;
                 switch (effect) {
                   case TransactionsSaved():
-                    final savedId = state.editingTransaction?.localId;
-                    final pending = editorBloc.state.pendingAttachments;
-                    if (savedId != null && pending.isNotEmpty) {
-                      final repo = sl<TransactionsRepository>();
-                      for (final att in pending) {
-                        repo.queueAttachmentUpload(
-                          journalId: savedId,
-                          sourceFilePath: att.sourceFilePath,
-                          filename: att.filename,
-                        );
-                      }
-                    }
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('transactions.saved_local'.tr())),
+                    final saved = state.editingTransaction;
+                    final savedId = saved == null
+                        ? null
+                        : ((saved.transactionJournalId?.isNotEmpty == true)
+                            ? saved.transactionJournalId!
+                            : saved.localId);
+                    await _queueAttachmentsAndPop(
+                      context,
+                      attachableId: savedId,
+                      pending: editorBloc.state.pendingAttachments,
                     );
-                    context.pop(true);
                   case TransactionsDeleted():
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(content: Text('transactions.deleted_local'.tr())),
@@ -136,20 +152,23 @@ class _TransactionEditorView extends StatelessWidget {
             ),
             BlocListener<TransactionEditorBloc, TransactionEditorState>(
               listenWhen: (prev, curr) => curr.effect != null && prev.effect != curr.effect,
-              listener: (context, state) {
+              listener: (context, state) async {
                 final effect = state.effect;
                 if (effect == null) return;
+                final editorBloc = context.read<TransactionEditorBloc>();
+                editorBloc.add(const TransactionEditorEffectCleared());
                 switch (effect) {
                   case TransactionEditorSubmitReady(:final draft):
                     context.read<TransactionsBloc>().add(TransactionsEvent.saveTransaction(
                           transactionId: transactionId,
                           draft: draft,
                         ));
-                  case TransactionEditorSplitSaved():
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('transactions.saved_local'.tr())),
+                  case TransactionEditorSplitSaved(:final primaryAttachableId):
+                    await _queueAttachmentsAndPop(
+                      context,
+                      attachableId: primaryAttachableId,
+                      pending: state.pendingAttachments,
                     );
-                    context.pop(true);
                   case TransactionEditorSplitSaveFailed(:final message):
                     ScaffoldMessenger.of(context)
                         .showSnackBar(SnackBar(content: Text(message)));
@@ -157,7 +176,6 @@ class _TransactionEditorView extends StatelessWidget {
                     ScaffoldMessenger.of(context)
                         .showSnackBar(SnackBar(content: Text(messageKey.tr())));
                 }
-                context.read<TransactionEditorBloc>().add(const TransactionEditorEffectCleared());
               },
             ),
           ],
@@ -256,16 +274,33 @@ class _EditorFormState extends State<_EditorForm> {
     required bool isSource,
     required String title,
   }) async {
-    if (state.isReadOnlySplit) return;
+    if (state.isReadOnlySplit || state.isReconciledLocked) return;
     FocusScope.of(context).unfocus();
+    final allAccounts = state.defaults?.accounts ?? const <EditorAccountOption>[];
+    final otherSelectedId = state.isTransfer
+        ? (isSource ? state.destinationAccountId : state.sourceAccountId)
+        : null;
+    final otherAccount = otherSelectedId == null
+        ? null
+        : allAccounts.where((a) => a.id == otherSelectedId).firstOrNull;
+    final eligibleAccounts = allAccounts.where((a) {
+      if (!FireflyAccountTypes.isWalletSelectableForType(a.type, state.type)) {
+        return false;
+      }
+      if (state.isTransfer && otherAccount != null) {
+        return FireflyAccountTypes.canTransferBetween(
+          isSource ? a.type : otherAccount.type,
+          isSource ? otherAccount.type : a.type,
+        );
+      }
+      return true;
+    }).toList();
     final result = await AccountPickerSheet.show(
       context: context,
       title: title,
-      accounts: state.defaults?.accounts ?? const <EditorAccountOption>[],
+      accounts: eligibleAccounts,
       selectedAccountId: isSource ? state.sourceAccountId : state.destinationAccountId,
-      excludedAccountId: state.isTransfer
-          ? (isSource ? state.destinationAccountId : state.sourceAccountId)
-          : null,
+      excludedAccountId: otherSelectedId,
     );
     if (result == null || !mounted) return;
     context.read<TransactionEditorBloc>().add(
@@ -383,6 +418,95 @@ class _EditorFormState extends State<_EditorForm> {
     if (await showEditorDeleteDialog(context)) widget.onDelete!();
   }
 
+  Widget _buildDescriptionSection(
+    BuildContext context,
+    TransactionEditorState state,
+    TransactionEditorBloc bloc,
+  ) {
+    return ValueListenableBuilder<bool>(
+      valueListenable: _showDescription,
+      builder: (context, showDesc, _) {
+        if (!showDesc && state.description.isEmpty) {
+          return const SizedBox.shrink();
+        }
+        return Padding(
+          padding: const EdgeInsets.only(bottom: AppSpacing.s8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              EditorDescriptionField(
+                controller: _descriptionController,
+                enabled: !state.isReadOnlySplit,
+                hintText: state.splitLines.isNotEmpty
+                    ? 'transactions.description_hint_split'.tr()
+                    : null,
+                onChanged: (v) => bloc.add(
+                  TransactionEditorDescriptionChanged(v),
+                ),
+              ),
+              if (state.isWithdrawal || state.isDeposit)
+                Builder(
+                  builder: (context) {
+                    final pool = state.isDeposit
+                        ? (state.defaults?.revenueCounterparties ??
+                            const <String>[])
+                        : (state.defaults?.expenseCounterparties ??
+                            const <String>[]);
+                    final query = state.description.trim().toLowerCase();
+                    final matches = pool
+                        .where((c) => query.isEmpty
+                            ? c == state.counterpartyName
+                            : c.toLowerCase().contains(query))
+                        .take(6)
+                        .toList();
+                    if (matches.isEmpty && pool.isEmpty) {
+                      return const SizedBox.shrink();
+                    }
+                    final display =
+                        matches.isNotEmpty ? matches : pool.take(6).toList();
+                    return Padding(
+                      padding: const EdgeInsets.only(top: AppSpacing.s6),
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            for (final name in display) ...[
+                              FilterChip(
+                                selected: state.counterpartyName == name,
+                                label: Text(
+                                  name,
+                                  style: Theme.of(context).textTheme.labelSmall,
+                                ),
+                                showCheckmark: false,
+                                shape: const StadiumBorder(),
+                                visualDensity: VisualDensity.compact,
+                                materialTapTargetSize:
+                                    MaterialTapTargetSize.shrinkWrap,
+                                onSelected: (state.isReadOnlySplit ||
+                                        state.isReconciledLocked)
+                                    ? null
+                                    : (sel) => bloc.add(
+                                          TransactionEditorCounterpartyChanged(
+                                            sel ? name : null,
+                                          ),
+                                        ),
+                              ),
+                              const SizedBox(width: AppSpacing.s6),
+                            ],
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return BlocConsumer<TransactionEditorBloc, TransactionEditorState>(
@@ -423,453 +547,400 @@ class _EditorFormState extends State<_EditorForm> {
               constraints: const BoxConstraints(maxWidth: AppSpacing.maxContentWidth),
               child: LayoutBuilder(
                 builder: (context, constraints) {
-                  final keypadHeight = math.min(
-                    (constraints.maxHeight * 0.40).clamp(248.0, 320.0),
-                    math.max(0.0, constraints.maxHeight - 360.0),
+                  final fieldsLocked =
+                      state.isReadOnlySplit || state.isReconciledLocked;
+                  final isCompact = constraints.maxHeight < 576.0;
+                  final showKeypad = !widget.keyboardOpen && !isCompact;
+                  final keypadHeight = showKeypad
+                      ? math.min(
+                          (constraints.maxHeight * 0.40).clamp(248.0, 320.0),
+                          math.max(216.0, constraints.maxHeight - 360.0),
+                        )
+                      : 0.0;
+                  final pickers = EditorPickersSection(
+                    isTransfer: state.isTransfer,
+                    isDeposit: state.isDeposit,
+                    isReconciliation: state.isReconciliation,
+                    sourceAccount: source,
+                    destAccount: dest,
+                    selectedCategory: category,
+                    showBudgetPicker: state.showBudgetPicker,
+                    budgetLabel: budgetLabel,
+                    hasBudgetId: state.hasBudgetId,
+                    showBudgetRuleHint: state.showBudgetRuleHint,
+                    onPickSourceAccount: fieldsLocked
+                        ? null
+                        : () => _openAccountPicker(
+                              state,
+                              isSource: true,
+                              title: state.isTransfer
+                                  ? 'transactions.from_picker_btn'.tr()
+                                  : 'transactions.select_account'.tr(),
+                            ),
+                    onPickDestAccount: fieldsLocked
+                        ? null
+                        : () => _openAccountPicker(
+                              state,
+                              isSource: false,
+                              title: state.isTransfer
+                                  ? 'transactions.to_picker_btn'.tr()
+                                  : 'transactions.select_account'.tr(),
+                            ),
+                    onPickCategory: () => _openCategoryPicker(state),
+                    onPickBudget: () => _openBudgetPicker(state),
                   );
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      EditorTopBar(
-                        isSubmitting: widget.isSubmitting,
-                        saveEnabled: saveEnabled,
-                        saveHighlighted: saveEnabled &&
-                            state.calculatorExpression.trim().isNotEmpty &&
-                            state.amountError == null,
-                        onCancel: widget.onCancel,
-                        onSave: () {
-                          if (!saveEnabled) return;
-                          FocusScope.of(context).unfocus();
-                          bloc.add(TransactionEditorSubmitRequested(
-                            fallbackDescription: _fallbackDescription(state.type),
-                          ));
-                        },
-                        typeSelector: EditorTypeSegmentSelector(
-                          selectedType: state.type,
-                          enabled: !state.isReadOnlySplit,
-                          onChanged: (next) =>
-                              bloc.add(TransactionEditorTypeChanged(next)),
-                        ),
+                  final formBody = state.splitLines.isNotEmpty
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _buildDescriptionSection(context, state, bloc),
+                            EditorNotesField(
+                              controller: _notesController,
+                              enabled: !state.isReadOnlySplit,
+                              onChanged: (v) => bloc.add(
+                                TransactionEditorNotesChanged(v),
+                              ),
+                            ),
+                            const SizedBox(height: AppSpacing.s8),
+                            EditorSplitLinesSection(
+                              splitLines: state.splitLines,
+                              categories: categories,
+                              budgets: state.budgets,
+                              currencySymbol: state.currencySymbol,
+                              enabled: saveEnabled,
+                              amountEnabled: !state.isReconciledLocked,
+                              onAmountChanged: (id, v) => bloc.add(
+                                TransactionEditorSplitAmountChanged(
+                                  splitId: id,
+                                  amountExpression: v,
+                                ),
+                              ),
+                              onNotesChanged: (id, v) => bloc.add(
+                                TransactionEditorSplitNotesChanged(
+                                  splitId: id,
+                                  notes: v,
+                                ),
+                              ),
+                              onPickCategory: (line) =>
+                                  _openSplitCategoryPicker(state, line),
+                              onPickBudget: (line) =>
+                                  _openSplitBudgetPicker(state, line),
+                              onRemove: (id) async {
+                                final line = state.splitLines
+                                    .where((l) => l.id == id)
+                                    .firstOrNull;
+                                if (line?.localId != null) {
+                                  final confirmed = await showDialog<bool>(
+                                    context: context,
+                                    builder: (ctx) => AlertDialog(
+                                      title: Text(
+                                        'transactions.remove_split_title'.tr(),
+                                      ),
+                                      content: Text(
+                                        'transactions.remove_split_confirm'
+                                            .tr(),
+                                      ),
+                                      actions: [
+                                        TextButton(
+                                          onPressed: () =>
+                                              Navigator.of(ctx).pop(false),
+                                          child: Text('common.cancel'.tr()),
+                                        ),
+                                        TextButton(
+                                          onPressed: () =>
+                                              Navigator.of(ctx).pop(true),
+                                          child: Text(
+                                            'transactions.remove_split'.tr(),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                  if (confirmed != true || !mounted) {
+                                    return;
+                                  }
+                                }
+                                bloc.add(TransactionEditorSplitRemoved(id));
+                              },
+                            ),
+                          ],
+                        )
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _buildDescriptionSection(context, state, bloc),
+                            EditorNotesField(
+                              controller: _notesController,
+                              enabled: !state.isReadOnlySplit,
+                              expands: false,
+                              onChanged: (v) => bloc.add(
+                                TransactionEditorNotesChanged(v),
+                              ),
+                            ),
+                            if (widget.onDelete != null &&
+                                !state.isReadOnlySplit)
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: TextButton.icon(
+                                  onPressed: widget.isSubmitting
+                                      ? null
+                                      : () => _confirmDelete(state),
+                                  style: TextButton.styleFrom(
+                                    foregroundColor:
+                                        AmberflyThemeExtension.of(context)
+                                            .expenseText,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: AppSpacing.s4,
+                                    ),
+                                    minimumSize: const Size(
+                                      AppSpacing.minTouchTarget,
+                                      AppSpacing.minTouchTarget,
+                                    ),
+                                  ),
+                                  icon: const Icon(
+                                    Icons.delete_outline_rounded,
+                                    size: AppSpacing.iconSm,
+                                  ),
+                                  label: Text('common.delete'.tr()),
+                                ),
+                              ),
+                          ],
+                        );
+                  final metadataStrip = ValueListenableBuilder<bool>(
+                    valueListenable: _showDescription,
+                    builder: (context, showDesc, _) => EditorMetadataStrip(
+                      reconciled: state.reconciled,
+                      isReconciliation: state.isReconciliation,
+                      tags: state.tags,
+                      enabled: !state.isReadOnlySplit,
+                      showBudgetRuleHint: false,
+                      showAddSplit: state.canAddSplit,
+                      showDescriptionToggle: true,
+                      descriptionExpanded:
+                          showDesc || state.description.isNotEmpty,
+                      onToggleDescription: () =>
+                          _showDescription.value = !_showDescription.value,
+                      onReconciledChanged: (value) => bloc.add(
+                        TransactionEditorReconciledChanged(value),
                       ),
-                      const SizedBox(height: AppSpacing.s12),
-                      EditorPickersSection(
-                        isTransfer: state.isTransfer,
-                        isDeposit: state.isDeposit,
-                        isReconciliation: state.isReconciliation,
-                        sourceAccount: source,
-                        destAccount: dest,
-                        selectedCategory: category,
-                        showBudgetPicker: state.showBudgetPicker,
-                        budgetLabel: budgetLabel,
-                        hasBudgetId: state.hasBudgetId,
-                        showBudgetRuleHint: state.showBudgetRuleHint,
-                        onPickSourceAccount: () => _openAccountPicker(
-                          state,
-                          isSource: true,
-                          title: state.isTransfer
-                              ? 'transactions.from_picker_btn'.tr()
-                              : 'transactions.select_account'.tr(),
-                        ),
-                        onPickDestAccount: () => _openAccountPicker(
-                          state,
-                          isSource: false,
-                          title: state.isTransfer
-                              ? 'transactions.to_picker_btn'.tr()
-                              : 'transactions.select_account'.tr(),
-                        ),
-                        onPickCategory: () => _openCategoryPicker(state),
-                        onPickBudget: () => _openBudgetPicker(state),
-                      ),
-                      const SizedBox(height: AppSpacing.s12),
-                      if (state.splitLines.isNotEmpty)
+                      onReconciliationChanged: fieldsLocked
+                          ? null
+                          : (value) => bloc.add(
+                                TransactionEditorTypeChanged(
+                                  value
+                                      ? TransactionTypes.reconciliation
+                                      : TransactionTypes.withdrawal,
+                                ),
+                              ),
+                      onAddSplit: () =>
+                          bloc.add(const TransactionEditorSplitAdded()),
+                      onAddTag: () async {
+                        FocusScope.of(context).unfocus();
+                        final tag = await showEditorAddTagDialog(
+                          context,
+                          suggestedTags: state.availableTags,
+                        );
+                        if (tag == null || !mounted) return;
+                        bloc.add(TransactionEditorTagAdded(tag));
+                      },
+                      onRemoveTag: (tag) =>
+                          bloc.add(TransactionEditorTagRemoved(tag)),
+                      piggyBankLabel: state.piggyBankName,
+                      hasPiggyBank: state.hasPiggyBank,
+                      onPickPiggyBank: state.showPiggyBankPicker
+                          ? () async {
+                              FocusScope.of(context).unfocus();
+                              final res = await PiggyBankPickerSheet.show(
+                                context,
+                                piggyBanks: state.defaults?.piggyBanks ??
+                                    const <EditorPiggyBankOption>[],
+                                selectedId: state.piggyBankId,
+                              );
+                              if (res == null || !mounted) return;
+                              bloc.add(
+                                TransactionEditorPiggyBankSelected(
+                                  piggyBankId: res.id,
+                                  piggyBankName: res.name,
+                                ),
+                              );
+                            }
+                          : null,
+                      attachmentCount: state.pendingAttachments.length,
+                      onAttach: !state.isReadOnlySplit
+                          ? () async {
+                              FocusScope.of(context).unfocus();
+                              final files = await FilePicker.pickFiles(
+                                type: FileType.custom,
+                                allowedExtensions: const <String>[
+                                  'pdf',
+                                  'jpg',
+                                  'jpeg',
+                                  'png',
+                                  'webp',
+                                ],
+                              );
+                              if (files.isEmpty || !mounted) return;
+                              for (final file in files) {
+                                final path = file.path;
+                                if (path == null || path.isEmpty) continue;
+                                bloc.add(
+                                  TransactionEditorPendingAttachmentAdded(
+                                    sourceFilePath: path,
+                                    filename: file.name,
+                                  ),
+                                );
+                              }
+                            }
+                          : null,
+                    ),
+                  );
+                  final amountRow = EditorAmountDisplayRow(
+                    currencySymbol: state.currencySymbol,
+                    expression: state.displayExpression,
+                    isPlaceholder: state.calculatorExpression.isEmpty,
+                    errorText: state.amountError?.tr(),
+                    type: state.type,
+                    foreignBadge: state.hasForeignCurrency
+                        ? '${state.foreignCurrencyCode} ${MoneyUtils.toApiDecimalString(state.foreignAmountMinor!, decimalPlaces: state.foreignCurrencyDecimalPlaces ?? 2)}'
+                        : null,
+                    onCurrencyTap: (!fieldsLocked &&
+                            (state.defaults?.currencies.isNotEmpty ?? false))
+                        ? () async {
+                            FocusScope.of(context).unfocus();
+                            final res = await ForeignCurrencySheet.show(
+                              context,
+                              currencies: state.defaults?.currencies ??
+                                  const <EditorCurrencyOption>[],
+                              primaryCurrencyCode: state.currencyCode,
+                              initialCode: state.foreignCurrencyCode,
+                              initialAmountMinor: state.foreignAmountMinor,
+                            );
+                            if (res == null || !mounted) return;
+                            bloc.add(
+                              TransactionEditorForeignCurrencyChanged(
+                                amountMinor: res.amountMinor,
+                                currencyCode: res.currencyCode,
+                                currencySymbol: res.currencySymbol,
+                                decimalPlaces: res.decimalPlaces,
+                              ),
+                            );
+                          }
+                        : null,
+                    onBackspace: fieldsLocked
+                        ? null
+                        : () {
+                            if (state.calculatorExpression.isNotEmpty) {
+                              HapticFeedback.selectionClick();
+                            }
+                            bloc.add(const TransactionEditorBackspacePressed());
+                          },
+                    onClear: fieldsLocked
+                        ? null
+                        : () {
+                            if (state.calculatorExpression.isNotEmpty) {
+                              HapticFeedback.mediumImpact();
+                            }
+                            bloc.add(const TransactionEditorExpressionCleared());
+                          },
+                  );
+                  final topBar = EditorTopBar(
+                    isSubmitting: widget.isSubmitting,
+                    saveEnabled: saveEnabled,
+                    saveHighlighted: saveEnabled &&
+                        state.calculatorExpression.trim().isNotEmpty &&
+                        state.amountError == null,
+                    onCancel: widget.onCancel,
+                    onSave: () {
+                      if (!saveEnabled) return;
+                      FocusScope.of(context).unfocus();
+                      bloc.add(TransactionEditorSubmitRequested(
+                        fallbackDescription: _fallbackDescription(state.type),
+                      ));
+                    },
+                    typeSelector: EditorTypeSegmentSelector(
+                      selectedType: state.type,
+                      enabled: !fieldsLocked,
+                      onChanged: (next) =>
+                          bloc.add(TransactionEditorTypeChanged(next)),
+                    ),
+                  );
+                  if (isCompact) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        topBar,
+                        const SizedBox(height: AppSpacing.s12),
                         Expanded(
                           child: SingleChildScrollView(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                EditorNotesField(
-                                  controller: _notesController,
-                                  enabled: !state.isReadOnlySplit,
-                                  onChanged: (v) => bloc.add(
-                                    TransactionEditorNotesChanged(v),
-                                  ),
-                                ),
+                                pickers,
+                                const SizedBox(height: AppSpacing.s12),
+                                formBody,
                                 const SizedBox(height: AppSpacing.s8),
-                                EditorSplitLinesSection(
-                                  splitLines: state.splitLines,
-                                  categories: categories,
-                                  budgets: state.budgets,
-                                  currencySymbol: state.currencySymbol,
-                                  enabled: saveEnabled,
-                                  onAmountChanged: (id, v) => bloc.add(
-                                    TransactionEditorSplitAmountChanged(
-                                      splitId: id,
-                                      amountExpression: v,
-                                    ),
+                                metadataStrip,
+                                if (state.isReadOnlySplit) ...[
+                                  const SizedBox(height: AppSpacing.s8),
+                                  const EditorReadOnlySplitBanner(),
+                                ],
+                                if (state.isReconciledLocked) ...[
+                                  const SizedBox(height: AppSpacing.s8),
+                                  const EditorReconciledLockedBanner(),
+                                ],
+                                const SizedBox(height: AppSpacing.s8),
+                                amountRow,
+                                if (!widget.keyboardOpen) ...[
+                                  const SizedBox(height: AppSpacing.s8),
+                                  EditorDateTimeStrip(
+                                    date: date,
+                                    onPickDate: () => _pickDate(date),
+                                    onPickTime: () => _pickTime(date),
                                   ),
-                                  onNotesChanged: (id, v) => bloc.add(
-                                    TransactionEditorSplitNotesChanged(
-                                      splitId: id,
-                                      notes: v,
-                                    ),
-                                  ),
-                                  onPickCategory: (line) =>
-                                      _openSplitCategoryPicker(state, line),
-                                  onPickBudget: (line) =>
-                                      _openSplitBudgetPicker(state, line),
-                                  onRemove: (id) async {
-                                    final line = state.splitLines
-                                        .where((l) => l.id == id)
-                                        .firstOrNull;
-                                    if (line?.localId != null) {
-                                      final confirmed = await showDialog<bool>(
-                                        context: context,
-                                        builder: (ctx) => AlertDialog(
-                                          shape: const RoundedSuperellipseBorder(
-                                            borderRadius: AppRadius.br20,
-                                          ),
-                                          title: Text(
-                                            'transactions.remove_split_title'
-                                                .tr(),
-                                          ),
-                                          content: Text(
-                                            'transactions.remove_split_confirm'
-                                                .tr(),
-                                          ),
-                                          actions: [
-                                            TextButton(
-                                              onPressed: () =>
-                                                  Navigator.of(ctx).pop(false),
-                                              child: Text(
-                                                'common.cancel'.tr(),
-                                              ),
-                                            ),
-                                            TextButton(
-                                              onPressed: () =>
-                                                  Navigator.of(ctx).pop(true),
-                                              child: Text(
-                                                'transactions.remove_split'
-                                                    .tr(),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      );
-                                      if (confirmed != true || !mounted) {
-                                        return;
-                                      }
-                                    }
-                                    bloc.add(
-                                      TransactionEditorSplitRemoved(id),
-                                    );
-                                  },
-                                ),
+                                ],
+                                const SizedBox(height: AppSpacing.s8),
                               ],
                             ),
                           ),
-                        )
-                      else
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              ValueListenableBuilder<bool>(
-                                valueListenable: _showDescription,
-                                builder: (context, showDesc, _) {
-                                  if (!showDesc &&
-                                      state.description.isEmpty) {
-                                    return const SizedBox.shrink();
-                                  }
-                                  return Padding(
-                                    padding: const EdgeInsets.only(
-                                      bottom: AppSpacing.s8,
-                                    ),
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.stretch,
-                                      children: [
-                                        EditorDescriptionField(
-                                          controller: _descriptionController,
-                                          enabled: !state.isReadOnlySplit,
-                                          onChanged: (v) => bloc.add(
-                                            TransactionEditorDescriptionChanged(
-                                              v,
-                                            ),
-                                          ),
-                                        ),
-                                        if (state.isWithdrawal ||
-                                            state.isDeposit) ...[
-                                          Builder(
-                                            builder: (context) {
-                                              final pool = state.isDeposit
-                                                  ? (state.defaults
-                                                          ?.revenueCounterparties ??
-                                                      const <String>[])
-                                                  : (state.defaults
-                                                          ?.expenseCounterparties ??
-                                                      const <String>[]);
-                                              final query = state
-                                                  .description
-                                                  .trim()
-                                                  .toLowerCase();
-                                              final matches = pool
-                                                  .where((c) => query.isEmpty
-                                                      ? c ==
-                                                          state.counterpartyName
-                                                      : c
-                                                          .toLowerCase()
-                                                          .contains(query))
-                                                  .take(6)
-                                                  .toList();
-                                              if (matches.isEmpty &&
-                                                  pool.isEmpty) {
-                                                return const SizedBox.shrink();
-                                              }
-                                              final display = matches.isNotEmpty
-                                                  ? matches
-                                                  : pool.take(6).toList();
-                                              return Padding(
-                                                padding: const EdgeInsets.only(
-                                                  top: AppSpacing.s6,
-                                                ),
-                                                child: SingleChildScrollView(
-                                                  scrollDirection:
-                                                      Axis.horizontal,
-                                                  child: Row(
-                                                    children: [
-                                                      for (final name
-                                                          in display) ...[
-                                                        FilterChip(
-                                                          selected: state
-                                                                  .counterpartyName ==
-                                                              name,
-                                                          label: Text(
-                                                            name,
-                                                            style: Theme.of(
-                                                                    context)
-                                                                .textTheme
-                                                                .labelSmall,
-                                                          ),
-                                                          showCheckmark: false,
-                                                          shape:
-                                                              const StadiumBorder(),
-                                                          visualDensity:
-                                                              VisualDensity
-                                                                  .compact,
-                                                          materialTapTargetSize:
-                                                              MaterialTapTargetSize
-                                                                  .shrinkWrap,
-                                                          onSelected: (sel) =>
-                                                              bloc.add(
-                                                            TransactionEditorCounterpartyChanged(
-                                                              sel ? name : null,
-                                                            ),
-                                                          ),
-                                                        ),
-                                                        const SizedBox(
-                                                          width: AppSpacing.s6,
-                                                        ),
-                                                      ],
-                                                    ],
-                                                  ),
-                                                ),
-                                              );
-                                            },
-                                          ),
-                                        ],
-                                      ],
-                                    ),
-                                  );
-                                },
-                              ),
-                              Expanded(
-                                child: EditorNotesField(
-                                  controller: _notesController,
-                                  enabled: !state.isReadOnlySplit,
-                                  expands: true,
-                                  onChanged: (v) => bloc.add(
-                                    TransactionEditorNotesChanged(v),
-                                  ),
-                                ),
-                              ),
-                              if (widget.onDelete != null &&
-                                  !state.isReadOnlySplit)
-                                Align(
-                                  alignment: Alignment.centerLeft,
-                                  child: TextButton.icon(
-                                    onPressed: widget.isSubmitting
-                                        ? null
-                                        : () => _confirmDelete(state),
-                                    style: TextButton.styleFrom(
-                                      foregroundColor:
-                                          AmberflyThemeExtension.of(context)
-                                              .expenseText,
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: AppSpacing.s4,
-                                      ),
-                                      minimumSize: const Size(
-                                        AppSpacing.minTouchTarget,
-                                        AppSpacing.minTouchTarget,
-                                      ),
-                                    ),
-                                    icon: const Icon(
-                                      Icons.delete_outline_rounded,
-                                      size: AppSpacing.iconSm,
-                                    ),
-                                    label: Text('common.delete'.tr()),
-                                  ),
-                                ),
-                            ],
-                          ),
                         ),
-                      const SizedBox(height: AppSpacing.s8),
-                      ValueListenableBuilder<bool>(
-                        valueListenable: _showDescription,
-                        builder: (context, showDesc, _) => EditorMetadataStrip(
-                          reconciled: state.reconciled,
-                          isReconciliation: state.isReconciliation,
-                          tags: state.tags,
-                          enabled: !state.isReadOnlySplit,
-                          showBudgetRuleHint: false,
-                          showAddSplit: state.canAddSplit,
-                          showDescriptionToggle: true,
-                          descriptionExpanded:
-                              showDesc || state.description.isNotEmpty,
-                          onToggleDescription: () =>
-                              _showDescription.value = !_showDescription.value,
-                          onReconciledChanged: (value) => bloc.add(
-                            TransactionEditorReconciledChanged(value),
-                          ),
-                          onReconciliationChanged: (value) => bloc.add(
-                            TransactionEditorTypeChanged(
-                              value
-                                  ? TransactionTypes.reconciliation
-                                  : TransactionTypes.withdrawal,
-                            ),
-                          ),
-                          onAddSplit: () =>
-                              bloc.add(const TransactionEditorSplitAdded()),
-                          onAddTag: () async {
-                            FocusScope.of(context).unfocus();
-                            final tag = await showEditorAddTagDialog(
-                              context,
-                              suggestedTags: state.availableTags,
-                            );
-                            if (tag == null || !mounted) return;
-                            bloc.add(TransactionEditorTagAdded(tag));
-                          },
-                          onRemoveTag: (tag) =>
-                              bloc.add(TransactionEditorTagRemoved(tag)),
-                          piggyBankLabel: state.piggyBankName,
-                          hasPiggyBank: state.hasPiggyBank,
-                          onPickPiggyBank: state.showPiggyBankPicker
-                              ? () async {
-                                  FocusScope.of(context).unfocus();
-                                  final res = await PiggyBankPickerSheet.show(
-                                    context,
-                                    piggyBanks: state.defaults?.piggyBanks ??
-                                        const <EditorPiggyBankOption>[],
-                                    selectedId: state.piggyBankId,
-                                  );
-                                  if (res == null || !mounted) return;
-                                  bloc.add(
-                                    TransactionEditorPiggyBankSelected(
-                                      piggyBankId: res.id,
-                                      piggyBankName: res.name,
-                                    ),
-                                  );
-                                }
-                              : null,
-                          attachmentCount: state.pendingAttachments.length,
-                          onAttach: !state.isReadOnlySplit
-                              ? () async {
-                                  FocusScope.of(context).unfocus();
-                                  final files = await FilePicker.pickFiles(
-                                    type: FileType.custom,
-                                    allowedExtensions: const <String>[
-                                      'pdf',
-                                      'jpg',
-                                      'jpeg',
-                                      'png',
-                                      'webp',
-                                    ],
-                                  );
-                                  if (files.isEmpty || !mounted) return;
-                                  for (final file in files) {
-                                    final path = file.path;
-                                    if (path == null || path.isEmpty) continue;
-                                    bloc.add(
-                                      TransactionEditorPendingAttachmentAdded(
-                                        sourceFilePath: path,
-                                        filename: file.name,
-                                      ),
-                                    );
-                                  }
-                                }
-                              : null,
-                        ),
+                      ],
+                    );
+                  }
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      topBar,
+                      const SizedBox(height: AppSpacing.s12),
+                      pickers,
+                      const SizedBox(height: AppSpacing.s12),
+                      Expanded(
+                        child: SingleChildScrollView(child: formBody),
                       ),
+                      const SizedBox(height: AppSpacing.s8),
+                      metadataStrip,
                       if (state.isReadOnlySplit) ...[
                         const SizedBox(height: AppSpacing.s8),
                         const EditorReadOnlySplitBanner(),
                       ],
+                      if (state.isReconciledLocked) ...[
+                        const SizedBox(height: AppSpacing.s8),
+                        const EditorReconciledLockedBanner(),
+                      ],
                       const SizedBox(height: AppSpacing.s8),
-                      EditorAmountDisplayRow(
-                        currencySymbol: state.currencySymbol,
-                        expression: state.displayExpression,
-                        isPlaceholder: state.calculatorExpression.isEmpty,
-                        errorText: state.amountError?.tr(),
-                        type: state.type,
-                        foreignBadge: state.hasForeignCurrency
-                            ? '${state.foreignCurrencyCode} ${MoneyUtils.toApiDecimalString(state.foreignAmountMinor!, decimalPlaces: state.foreignCurrencyDecimalPlaces ?? 2)}'
-                            : null,
-                        onCurrencyTap: (!state.isReadOnlySplit &&
-                                (state.defaults?.currencies.isNotEmpty ??
-                                    false))
-                            ? () async {
-                                FocusScope.of(context).unfocus();
-                                final res = await ForeignCurrencySheet.show(
-                                  context,
-                                  currencies: state.defaults?.currencies ??
-                                      const <EditorCurrencyOption>[],
-                                  primaryCurrencyCode: state.currencyCode,
-                                  initialCode: state.foreignCurrencyCode,
-                                  initialAmountMinor: state.foreignAmountMinor,
-                                );
-                                if (res == null || !mounted) return;
-                                bloc.add(
-                                  TransactionEditorForeignCurrencyChanged(
-                                    amountMinor: res.amountMinor,
-                                    currencyCode: res.currencyCode,
-                                    currencySymbol: res.currencySymbol,
-                                    decimalPlaces: res.decimalPlaces,
-                                  ),
-                                );
-                              }
-                            : null,
-                        onBackspace: state.isReadOnlySplit
-                            ? null
-                            : () {
-                                if (state.calculatorExpression.isNotEmpty) HapticFeedback.selectionClick();
-                                bloc.add(const TransactionEditorBackspacePressed());
-                              },
-                        onClear: state.isReadOnlySplit
-                            ? null
-                            : () {
-                                if (state.calculatorExpression.isNotEmpty) HapticFeedback.mediumImpact();
-                                bloc.add(const TransactionEditorExpressionCleared());
-                              },
-                      ),
-                      if (!widget.keyboardOpen)
+                      amountRow,
+                      if (showKeypad)
                         EditorKeypadFooter(
                           keypadHeight: keypadHeight,
-                          enabled: saveEnabled,
+                          enabled: saveEnabled && !state.isReconciledLocked,
                           date: date,
-                          onDigit: (d) => bloc.add(TransactionEditorDigitPressed(d)),
-                          onOperator: (op) => bloc.add(TransactionEditorOperatorPressed(op)),
-                          onDecimal: () => bloc.add(const TransactionEditorDecimalPressed()),
-                          onEquals: () => bloc.add(const TransactionEditorEqualsPressed()),
+                          onDigit: (d) =>
+                              bloc.add(TransactionEditorDigitPressed(d)),
+                          onOperator: (op) =>
+                              bloc.add(TransactionEditorOperatorPressed(op)),
+                          onDecimal: () =>
+                              bloc.add(const TransactionEditorDecimalPressed()),
+                          onEquals: () =>
+                              bloc.add(const TransactionEditorEqualsPressed()),
                           onPickDate: () => _pickDate(date),
                           onPickTime: () => _pickTime(date),
                         ),

@@ -1,3 +1,4 @@
+import 'package:amberfly/core/constants/domain_constants.dart';
 import 'package:amberfly/core/theme/amberfly_theme_extension.dart';
 import 'package:amberfly/core/theme/app_radius.dart';
 import 'package:amberfly/core/theme/app_spacing.dart';
@@ -6,6 +7,7 @@ import 'package:amberfly/features/categories/domain/entities/category_entity.dar
 import 'package:amberfly/shared/widgets/buttons/primary_button.dart';
 import 'package:amberfly/shared/widgets/floating_grain_sheet.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Shared bottom sheet for creating or editing a category.
@@ -44,6 +46,7 @@ class _CreateCategorySheetState extends State<CreateCategorySheet> {
   late final ValueNotifier<String?> _selectedColorHex;
   late final ValueNotifier<String?> _selectedIconKey;
   final ValueNotifier<String?> _nameError = ValueNotifier<String?>(null);
+  final ValueNotifier<String?> _notesError = ValueNotifier<String?>(null);
 
   bool get _isEditing => widget.initialCategory != null;
 
@@ -68,18 +71,31 @@ class _CreateCategorySheetState extends State<CreateCategorySheet> {
     _selectedColorHex.dispose();
     _selectedIconKey.dispose();
     _nameError.dispose();
+    _notesError.dispose();
     super.dispose();
   }
 
   void _validateAndSubmit() {
     final name = _nameController.text.trim();
+    final rawNotes = _notesController.text.trim();
+    final notes = rawNotes.isEmpty ? null : rawNotes;
+
+    String? nameError;
     if (name.isEmpty) {
-      _nameError.value = 'categories.name_required'.tr();
+      nameError = 'categories.name_required'.tr();
+    } else if (name.length > FireflyTextUtils.maxCategoryNameLength) {
+      nameError = 'categories.name_too_long'.tr();
+    }
+    final notesError = notes != null &&
+            notes.length > FireflyTextUtils.maxCategoryNotesLength
+        ? 'categories.notes_too_long'.tr()
+        : null;
+    if (nameError != null || notesError != null) {
+      _nameError.value = nameError;
+      _notesError.value = notesError;
       return;
     }
 
-    final rawNotes = _notesController.text.trim();
-    final notes = rawNotes.isEmpty ? null : rawNotes;
     final color = _selectedColorHex.value;
     final iconKey = _selectedIconKey.value;
     final initial = widget.initialCategory;
@@ -154,6 +170,24 @@ class _CreateCategorySheetState extends State<CreateCategorySheet> {
                 controller: _nameController,
                 autofocus: !_isEditing,
                 textInputAction: TextInputAction.next,
+                maxLength: FireflyTextUtils.maxCategoryNameLength,
+                maxLengthEnforcement: MaxLengthEnforcement.none,
+                buildCounter: (
+                  context, {
+                  required currentLength,
+                  required isFocused,
+                  maxLength,
+                }) {
+                  if (maxLength == null || currentLength < 80) return null;
+                  final isOver = currentLength > maxLength;
+                  return Text(
+                    '$currentLength/$maxLength',
+                    style: textTheme.labelSmall?.copyWith(
+                      color:
+                          isOver ? palette.expenseText : palette.textTertiary,
+                    ),
+                  );
+                },
                 onChanged: (_) {
                   if (_nameError.value != null) {
                     _nameError.value = null;
@@ -268,11 +302,38 @@ class _CreateCategorySheetState extends State<CreateCategorySheet> {
               style: textTheme.labelMedium,
             ),
             const SizedBox(height: AppSpacing.s8),
-            TextField(
-              controller: _notesController,
-              maxLines: 2,
-              decoration: InputDecoration(
-                hintText: 'categories.notes_hint'.tr(),
+            ValueListenableBuilder<String?>(
+              valueListenable: _notesError,
+              builder: (context, notesError, _) => TextField(
+                controller: _notesController,
+                maxLines: 2,
+                maxLength: FireflyTextUtils.maxCategoryNotesLength,
+                maxLengthEnforcement: MaxLengthEnforcement.none,
+                buildCounter: (
+                  context, {
+                  required currentLength,
+                  required isFocused,
+                  maxLength,
+                }) {
+                  if (maxLength == null || currentLength < 60000) return null;
+                  final isOver = currentLength > maxLength;
+                  return Text(
+                    '$currentLength/$maxLength',
+                    style: textTheme.labelSmall?.copyWith(
+                      color:
+                          isOver ? palette.expenseText : palette.textTertiary,
+                    ),
+                  );
+                },
+                onChanged: (_) {
+                  if (_notesError.value != null) {
+                    _notesError.value = null;
+                  }
+                },
+                decoration: InputDecoration(
+                  hintText: 'categories.notes_hint'.tr(),
+                  errorText: notesError,
+                ),
               ),
             ),
             const SizedBox(height: AppSpacing.s24),

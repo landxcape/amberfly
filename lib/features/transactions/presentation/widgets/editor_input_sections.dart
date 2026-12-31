@@ -42,56 +42,156 @@ class EditorReadOnlySplitBanner extends StatelessWidget {
   }
 }
 
+class EditorReconciledLockedBanner extends StatelessWidget {
+  const EditorReconciledLockedBanner({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AmberflyThemeExtension.of(context);
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.s8),
+      decoration: ShapeDecoration(
+        color: palette.incomeBg,
+        shape: RoundedSuperellipseBorder(
+          borderRadius: AppRadius.br12,
+          side: BorderSide(
+            color: palette.incomeText.withValues(alpha: 0.35),
+            width: AppSpacing.hairlineBorder,
+          ),
+        ),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            Icons.lock_outline_rounded,
+            size: AppSpacing.iconSm,
+            color: palette.incomeText,
+          ),
+          const SizedBox(width: AppSpacing.s8),
+          Expanded(
+            child: Text(
+              'transactions.reconciled_locked_hint'.tr(),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: palette.textPrimary,
+                  ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class EditorDescriptionField extends StatelessWidget {
   const EditorDescriptionField({
     super.key,
     required this.controller,
     required this.enabled,
     required this.onChanged,
+    this.hintText,
   });
 
   final TextEditingController controller;
   final bool enabled;
   final ValueChanged<String> onChanged;
+  final String? hintText;
 
   @override
   Widget build(BuildContext context) {
     final palette = AmberflyThemeExtension.of(context);
-    return Semantics(
-      label: 'transactions.description_label'.tr(),
-      textField: true,
-      child: GrainSurface(
-        color: palette.surface,
-        borderRadius: AppRadius.br12,
-        borderSide: BorderSide(
-          color: palette.border.withValues(alpha: 0.45),
-          width: AppSpacing.hairlineBorder,
-        ),
-        grainStrength: 0.024,
-        child: TextField(
-          controller: controller,
-          enabled: enabled,
-          maxLines: 1,
-          textInputAction: TextInputAction.next,
-          onChanged: onChanged,
-          style: Theme.of(context)
-              .textTheme
-              .bodyLarge
-              ?.copyWith(color: palette.textPrimary),
-          decoration: InputDecoration(
-            isDense: true,
-            filled: false,
-            border: InputBorder.none,
-            enabledBorder: InputBorder.none,
-            focusedBorder: InputBorder.none,
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.s12,
-              vertical: AppSpacing.s12,
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: controller,
+      builder: (context, value, _) {
+        final isTooLong =
+            value.text.length > FireflyTextUtils.maxDescriptionLength;
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Semantics(
+              label: 'transactions.description_label'.tr(),
+              textField: true,
+              child: GrainSurface(
+                color: palette.surface,
+                borderRadius: AppRadius.br12,
+                borderSide: BorderSide(
+                  color: isTooLong
+                      ? palette.expenseText
+                      : palette.border.withValues(alpha: 0.45),
+                  width: AppSpacing.hairlineBorder,
+                ),
+                grainStrength: 0.024,
+                child: TextField(
+                  controller: controller,
+                  enabled: enabled,
+                  maxLines: 1,
+                  maxLength: FireflyTextUtils.maxDescriptionLength,
+                  maxLengthEnforcement: MaxLengthEnforcement.none,
+                  buildCounter: (
+                    context, {
+                    required currentLength,
+                    required isFocused,
+                    maxLength,
+                  }) {
+                    if (maxLength == null || currentLength < 800) return null;
+                    final isOver = currentLength > maxLength;
+                    return Padding(
+                      padding: const EdgeInsets.only(
+                        right: AppSpacing.s12,
+                        bottom: AppSpacing.s4,
+                      ),
+                      child: Text(
+                        '$currentLength/$maxLength',
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                              color: isOver
+                                  ? palette.expenseText
+                                  : palette.textTertiary,
+                            ),
+                      ),
+                    );
+                  },
+                  textInputAction: TextInputAction.next,
+                  onChanged: onChanged,
+                  style: Theme.of(context)
+                      .textTheme
+                      .bodyLarge
+                      ?.copyWith(color: palette.textPrimary),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    filled: false,
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.s12,
+                      vertical: AppSpacing.s12,
+                    ),
+                    hintText: hintText ?? 'transactions.description_hint'.tr(),
+                  ),
+                ),
+              ),
             ),
-            hintText: 'transactions.description_hint'.tr(),
-          ),
-        ),
-      ),
+            if (isTooLong)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.s12,
+                  AppSpacing.s4,
+                  AppSpacing.s12,
+                  0,
+                ),
+                child: Text(
+                  'transactions.description_too_long'.tr(),
+                  style: Theme.of(context)
+                      .textTheme
+                      .labelSmall
+                      ?.copyWith(color: palette.expenseText),
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 }
@@ -128,13 +228,13 @@ class EditorNotesField extends StatelessWidget {
           controller: controller,
           enabled: enabled,
           expands: expands,
-          minLines: expands ? null : 1,
-          maxLines: expands ? null : 3,
+          minLines: expands ? null : 2,
+          maxLines: expands ? null : 6,
           textAlignVertical:
               expands ? TextAlignVertical.top : TextAlignVertical.center,
-          textInputAction: TextInputAction.done,
+          keyboardType: TextInputType.multiline,
+          textInputAction: TextInputAction.newline,
           onChanged: onChanged,
-          onSubmitted: (_) => FocusScope.of(context).unfocus(),
           style: Theme.of(context)
               .textTheme
               .bodyLarge
@@ -161,7 +261,6 @@ Future<bool> showEditorDeleteDialog(BuildContext context) async {
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (dialogContext) => AlertDialog(
-      shape: const RoundedSuperellipseBorder(borderRadius: AppRadius.br20),
       title: Text('transactions.delete_title'.tr()),
       content: Text('transactions.delete_message'.tr()),
       actions: [
@@ -215,7 +314,6 @@ class _AddTagDialogState extends State<_AddTagDialog> {
     final textTheme = Theme.of(context).textTheme;
 
     return AlertDialog(
-      shape: const RoundedSuperellipseBorder(borderRadius: AppRadius.br20),
       title: Text('transactions.add_tag'.tr()),
       content: SingleChildScrollView(
         child: Column(

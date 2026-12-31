@@ -25,6 +25,7 @@ import 'package:amberfly/features/transactions/presentation/screens/home_screen.
 import 'package:amberfly/features/transactions/presentation/screens/search_screen.dart';
 import 'package:amberfly/features/transactions/presentation/screens/transaction_editor_screen.dart';
 import 'package:amberfly/features/transactions/presentation/widgets/calculator_keypad.dart';
+import 'package:amberfly/features/transactions/presentation/widgets/editor_sections.dart';
 import 'package:amberfly/features/transactions/presentation/widgets/period_header_bar.dart';
 import 'package:amberfly/shared/widgets/privacy_preferences_scope.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -522,6 +523,117 @@ void main() {
       await tester.tap(find.text('transactions.income_upper'));
       await tester.pumpAndSettle();
       expect(find.text('transactions.budget_picker_btn'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'TransactionEditorScreen shows description with split hint and counterparty chips in split mode',
+    (tester) async {
+      tester.view.physicalSize = const Size(412, 860);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      when(() => getEditorDefaults()).thenAnswer(
+        (_) async => const Right(
+          EditorDefaults(
+            lastType: TransactionTypes.withdrawal,
+            lastSourceId: 'acc-1',
+            currencyCode: 'USD',
+            currencySymbol: r'$',
+            accounts: <EditorAccountOption>[
+              EditorAccountOption(
+                id: 'acc-1',
+                name: 'Checking',
+                type: FireflyAccountTypes.asset,
+                currencyCode: 'USD',
+                currencySymbol: r'$',
+              ),
+            ],
+            categories: <EditorCategoryOption>[],
+            mruCategories: <EditorCategoryOption>[],
+            expenseCounterparties: <String>['Corner Market'],
+          ),
+        ),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: const TransactionEditorScreen(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('transactions.add_split'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('transactions.description_label'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(EditorDescriptionField), findsOneWidget);
+      expect(find.text('transactions.description_hint_split'), findsOneWidget);
+      expect(find.text('Corner Market'), findsOneWidget);
+
+      final notesField = tester.widget<TextField>(
+        find.descendant(
+          of: find.byType(EditorNotesField),
+          matching: find.byType(TextField),
+        ),
+      );
+      expect(notesField.keyboardType, TextInputType.multiline);
+      expect(notesField.textInputAction, TextInputAction.newline);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'TransactionEditorScreen hides keypad cleanly on short landscape viewport without overflow',
+    (tester) async {
+      tester.view.physicalSize = const Size(800, 400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: const TransactionEditorScreen(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(CalculatorKeypad), findsNothing);
+      expect(find.byType(EditorDateTimeStrip), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'EditorDescriptionField keeps pasted text over 1000 chars and shows error',
+    (tester) async {
+      final controller = TextEditingController();
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: Scaffold(
+            body: EditorDescriptionField(
+              controller: controller,
+              enabled: true,
+              onChanged: (_) {},
+            ),
+          ),
+        ),
+      );
+
+      final overLimit = 'x' * 1005;
+      await tester.enterText(find.byType(TextField), overLimit);
+      await tester.pumpAndSettle();
+
+      expect(controller.text.length, 1005);
+      expect(find.text('transactions.description_too_long'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

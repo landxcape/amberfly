@@ -2,6 +2,7 @@ import 'package:amberfly/core/theme/amberfly_theme_extension.dart';
 import 'package:amberfly/core/theme/app_radius.dart';
 import 'package:amberfly/core/theme/app_spacing.dart';
 import 'package:amberfly/core/theme/app_text_theme.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -31,7 +32,7 @@ class CalculatorKeypad extends StatelessWidget {
         Expanded(
           child: Row(
             children: [
-              _opKey('+', 'Add'),
+              _opKey('+', 'transactions.calc_add'.tr()),
               _digitKey('7'),
               _digitKey('8'),
               _digitKey('9'),
@@ -42,7 +43,7 @@ class CalculatorKeypad extends StatelessWidget {
         Expanded(
           child: Row(
             children: [
-              _opKey('-', 'Subtract'),
+              _opKey('-', 'transactions.calc_subtract'.tr()),
               _digitKey('4'),
               _digitKey('5'),
               _digitKey('6'),
@@ -53,7 +54,7 @@ class CalculatorKeypad extends StatelessWidget {
         Expanded(
           child: Row(
             children: [
-              _opKey('×', 'Multiply'),
+              _opKey('×', 'transactions.calc_multiply'.tr()),
               _digitKey('1'),
               _digitKey('2'),
               _digitKey('3'),
@@ -64,11 +65,11 @@ class CalculatorKeypad extends StatelessWidget {
         Expanded(
           child: Row(
             children: [
-              _opKey('÷', 'Divide'),
+              _opKey('÷', 'transactions.calc_divide'.tr()),
               _digitKey('0'),
               _actionKey(
                 label: '.',
-                semanticLabel: 'Decimal point',
+                semanticLabel: 'transactions.calc_decimal'.tr(),
                 onTap: onDecimal,
               ),
               _equalsKey(),
@@ -113,7 +114,7 @@ class CalculatorKeypad extends StatelessWidget {
   Widget _equalsKey() {
     return _KeypadButton(
       label: '=',
-      semanticLabel: 'Equals',
+      semanticLabel: 'transactions.calc_equals'.tr(),
       kind: _KeyKind.equals,
       onTap: enabled ? onEquals : null,
     );

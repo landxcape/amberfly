@@ -38,11 +38,8 @@ class AccountPickerSheet extends StatelessWidget {
     required String? selectedAccountId,
     String? excludedAccountId,
   }) {
-    return showModalBottomSheet<AccountPickerResult>(
+    return showFloatingGrainSheet<AccountPickerResult>(
       context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
-      backgroundColor: AppColors.transparent,
       builder: (_) => AccountPickerSheet(
         title: title,
         accounts: accounts,

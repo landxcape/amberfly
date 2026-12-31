@@ -38,11 +38,8 @@ class CategoryPickerSheet extends StatelessWidget {
     required String? selectedCategoryId,
     String? transactionType,
   }) {
-    return showModalBottomSheet<CategoryPickerResult>(
+    return showFloatingGrainSheet<CategoryPickerResult>(
       context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
-      backgroundColor: AppColors.transparent,
       builder: (_) => CategoryPickerSheet(
         categories: categories,
         mruCategories: mruCategories,

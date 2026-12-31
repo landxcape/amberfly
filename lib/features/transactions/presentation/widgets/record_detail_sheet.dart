@@ -1,7 +1,6 @@
 import 'package:amberfly/core/constants/domain_constants.dart';
 import 'package:amberfly/core/di/injection_container.dart';
 import 'package:amberfly/core/theme/amberfly_theme_extension.dart';
-import 'package:amberfly/core/theme/app_colors.dart';
 import 'package:amberfly/core/theme/app_radius.dart';
 import 'package:amberfly/core/theme/app_spacing.dart';
 import 'package:amberfly/core/utils/category_icon_map.dart';
@@ -37,11 +36,8 @@ class RecordDetailSheet extends StatelessWidget {
     required TransactionEntity transaction,
     bool obscured = false,
   }) {
-    return showModalBottomSheet<RecordDetailAction>(
+    return showFloatingGrainSheet<RecordDetailAction>(
       context: context,
-      useRootNavigator: true,
-      backgroundColor: AppColors.transparent,
-      isScrollControlled: true,
       builder: (_) {
         final journalId = transaction.transactionJournalId?.trim();
         final sheet = RecordDetailSheet(
@@ -116,6 +112,7 @@ class RecordDetailSheet extends StatelessWidget {
             : (tx.sourceName ?? tx.destinationName));
 
     return FloatingGrainSheet(
+      maxHeightFactor: 0.86,
       showHandle: false,
       child: Column(
             mainAxisSize: MainAxisSize.min,

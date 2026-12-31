@@ -24,7 +24,17 @@ final class TransactionEditorSubmitReady extends TransactionEditorEffect {
 }
 
 final class TransactionEditorSplitSaved extends TransactionEditorEffect {
-  const TransactionEditorSplitSaved();
+  const TransactionEditorSplitSaved(this.primaryAttachableId);
+
+  final String primaryAttachableId;
+
+  @override
+  bool operator ==(Object other) =>
+      other is TransactionEditorSplitSaved &&
+      other.primaryAttachableId == primaryAttachableId;
+
+  @override
+  int get hashCode => Object.hash(runtimeType, primaryAttachableId);
 }
 
 final class TransactionEditorSplitSaveFailed extends TransactionEditorEffect {
@@ -237,6 +247,12 @@ final class TransactionEditorState {
   bool get isDeposit => type == TransactionTypes.deposit;
   bool get isWithdrawal => type == TransactionTypes.withdrawal;
   bool get isReconciliation => type == TransactionTypes.reconciliation;
+  bool get isReconciledLocked =>
+      isEditing &&
+      !isDuplicate &&
+      (existing?.remoteId?.isNotEmpty ?? false) &&
+      (existing?.reconciled ?? false) &&
+      reconciled;
   bool get hasBudgetId => budgetId != null && budgetId!.isNotEmpty;
   bool get hasPiggyBank => piggyBankId != null && piggyBankId!.isNotEmpty;
   bool get hasForeignCurrency =>
