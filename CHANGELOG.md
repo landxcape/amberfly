@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.9-rc.1] - 2026-12-31
+
+### Changed
+- Pre-release to verify the updated CI/CD pipeline (`c5554ca`): shared Flutter composite action, `gradle/actions/setup-gradle@v6`, `--no-pub` builds, and SLSA build provenance attestation.
+
 ## [0.3.8] - 2026-12-31
 
 ### Added
