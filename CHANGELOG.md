@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.7] - 2026-12-31
+
+### Fixed
+- Wrapped the **Check for updates** bottom sheet in `FloatingGrainSheet` so it renders with the app's floating glass/grain surface and drag handle instead of a transparent background.
+
 ## [0.3.6] - 2026-12-31
 
 ### Added

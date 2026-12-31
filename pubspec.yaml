@@ -1,7 +1,7 @@
 name: amberfly
 description: "Unofficial, offline-first Android client for Firefly III."
 publish_to: 'none'
-version: 0.3.6+9
+version: 0.3.7+10
 
 environment:
   sdk: ^3.14.3
