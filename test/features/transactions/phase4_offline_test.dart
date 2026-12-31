@@ -219,7 +219,7 @@ void main() {
     await db.into(db.attachments).insert(
           AttachmentsCompanion.insert(
             localId: 'att-local-1',
-            attachableId: 'j-99',
+            attachableId: '99',
             filename: 'invoice.pdf',
             localPath: Value(file.path),
             syncState: const Value(SyncStates.pendingCreate),

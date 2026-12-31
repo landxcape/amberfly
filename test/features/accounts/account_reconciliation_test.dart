@@ -58,11 +58,11 @@ Transaction _txFromDraft(String localId, TransactionDraft draft) {
 
 void main() {
   group('AccountBalanceCalculator.buildReconciliationDraft', () {
-    test('positive delta credits account from reconciliation counterparty with null sourceId', () {
+    test('positive delta credits asset account from reconciliation counterparty with null sourceId', () {
       final account = _account(
-        id: 'acc-cash',
-        name: 'Cash',
-        type: FireflyAccountTypes.cash,
+        id: 'acc-asset',
+        name: 'Cash Wallet',
+        type: FireflyAccountTypes.asset,
         currencyCode: 'NPR',
         currencySymbol: 'Rs.',
         liveBalanceMinor: 50000,
@@ -78,9 +78,9 @@ void main() {
       expect(draft!.type, TransactionTypes.reconciliation);
       expect(draft.amountMinor, 12500);
       expect(draft.sourceId, isNull);
-      expect(draft.sourceName, 'Cash reconciliation (NPR)');
-      expect(draft.destinationId, 'acc-cash');
-      expect(draft.destinationName, 'Cash');
+      expect(draft.sourceName, 'Cash Wallet reconciliation (NPR)');
+      expect(draft.destinationId, 'acc-asset');
+      expect(draft.destinationName, 'Cash Wallet');
       expect(draft.description, 'Balance Adjustment Income');
       expect(draft.categoryId, isNull);
       expect(draft.categoryName, isNull);
@@ -123,17 +123,25 @@ void main() {
       expect(draft?.notes, isNull);
     });
 
-    test('returns null on zero delta or non-asset/cash accounts', () {
-      final cash = _account(id: 'acc-1', name: 'Cash', liveBalanceMinor: 1000);
+    test('returns null on zero delta, out-of-limit delta, or non-asset accounts', () {
+      final asset = _account(id: 'acc-1', name: 'Checking', liveBalanceMinor: 1000);
       expect(
         AccountBalanceCalculator.buildReconciliationDraft(
-          account: cash,
+          account: asset,
           targetBalanceMinor: 1000,
+        ),
+        isNull,
+      );
+      expect(
+        AccountBalanceCalculator.buildReconciliationDraft(
+          account: asset,
+          targetBalanceMinor: 1000 + 1001909202000,
         ),
         isNull,
       );
 
       for (final type in const <String>[
+        FireflyAccountTypes.cash,
         FireflyAccountTypes.expense,
         FireflyAccountTypes.revenue,
         FireflyAccountTypes.liability,
@@ -151,7 +159,7 @@ void main() {
   });
 
   group('Reconciliation payloads & delta math', () {
-    test('payload builders set apply_rules: false, fire_webhooks: false, and omit category_name', () {
+    test('payload builders set apply_rules: false, fire_webhooks: false, and omit category and reconciliation counterparty names', () {
       final draft = AccountBalanceCalculator.buildReconciliationDraft(
         account: _account(id: 'acc-1', name: 'Checking', liveBalanceMinor: 10000),
         targetBalanceMinor: 15000,
@@ -169,7 +177,7 @@ void main() {
       expect(localSplit.containsKey('category_id'), isFalse);
       expect(localSplit.containsKey('category_name'), isFalse);
       expect(localSplit.containsKey('source_id'), isFalse);
-      expect(localSplit['source_name'], 'Checking reconciliation (USD)');
+      expect(localSplit.containsKey('source_name'), isFalse);
       expect(localSplit['destination_id'], 'acc-1');
 
       final syncPayload = SyncMappers.buildTransactionCreateBody(
@@ -181,6 +189,27 @@ void main() {
       final syncSplit = (syncPayload['transactions'] as List).single as Map<String, dynamic>;
       expect(syncSplit.containsKey('category_name'), isFalse);
       expect(syncSplit.containsKey('source_id'), isFalse);
+      expect(syncSplit.containsKey('source_name'), isFalse);
+
+      final debitDraft = AccountBalanceCalculator.buildReconciliationDraft(
+        account: _account(id: 'acc-1', name: 'Checking', liveBalanceMinor: 15000),
+        targetBalanceMinor: 10000,
+        date: DateTime.utc(2026, 12, 27),
+      )!;
+      final debitLocalSplit = (buildFireflyTransactionPayload(
+        externalId: 'ext-rec-deb',
+        draft: debitDraft,
+      )['transactions'] as List)
+          .single as Map<String, dynamic>;
+      expect(debitLocalSplit.containsKey('destination_id'), isFalse);
+      expect(debitLocalSplit.containsKey('destination_name'), isFalse);
+      final debitSyncSplit = (SyncMappers.buildTransactionCreateBody(
+        tx: _txFromDraft('ext-rec-deb', debitDraft),
+        externalId: 'ext-rec-deb',
+      )['transactions'] as List)
+          .single as Map<String, dynamic>;
+      expect(debitSyncSplit.containsKey('destination_id'), isFalse);
+      expect(debitSyncSplit.containsKey('destination_name'), isFalse);
 
       final withdrawalTx = _txFromDraft(
         'ext-w',

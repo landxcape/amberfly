@@ -26,6 +26,11 @@ abstract interface class SyncRemoteDataSource {
 
   Future<Map<String, dynamic>> createCategory(Map<String, dynamic> body);
 
+  Future<Map<String, dynamic>> updateCategory(
+    String id,
+    Map<String, dynamic> body,
+  );
+
   Future<Map<String, dynamic>> getCurrencies({
     int page = 1,
     int limit = AppConstants.defaultPageLimit,
@@ -157,6 +162,14 @@ class SyncRemoteDataSourceImpl implements SyncRemoteDataSource {
   @override
   Future<Map<String, dynamic>> createCategory(Map<String, dynamic> body) async {
     return asJsonMap(await _api.createCategory(body));
+  }
+
+  @override
+  Future<Map<String, dynamic>> updateCategory(
+    String id,
+    Map<String, dynamic> body,
+  ) async {
+    return asJsonMap(await _api.updateCategory(id, body));
   }
 
   @override

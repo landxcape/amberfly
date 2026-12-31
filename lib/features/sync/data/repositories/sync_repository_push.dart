@@ -16,9 +16,17 @@ extension _SyncRepositoryPush on SyncRepositoryImpl {
       }
     }
 
-    if (item.entityType == SyncEntityTypes.category && item.operation == SyncStates.pendingCreate) {
-      await _pushCategoryCreate(item);
-      return null;
+    if (item.entityType == SyncEntityTypes.category) {
+      switch (item.operation) {
+        case SyncStates.pendingCreate:
+          await _pushCategoryCreate(item);
+          return null;
+        case SyncStates.pendingUpdate:
+          await _pushCategoryUpdate(item);
+          return null;
+        default:
+          throw AppError.validation('Unsupported category sync operation: ${item.operation}');
+      }
     }
 
     if (item.entityType == SyncEntityTypes.attachment) {
@@ -129,11 +137,22 @@ extension _SyncRepositoryPush on SyncRepositoryImpl {
       }
     }
 
+    final sanitizedSplits = <Map<String, dynamic>>[
+      for (final raw in rawSplits)
+        if (raw is Map<String, dynamic>) SyncMappers.sanitizeSplitPayloadMap(raw),
+    ];
     final body = <String, dynamic>{
-      ...decodedPayload,
+      if (sanitizedSplits.length > 1)
+        'group_title': SyncMappers.resolveSplitGroupTitle(
+          decodedPayload,
+          sanitizedSplits,
+        ),
       'error_if_duplicate_hash': false,
-      'apply_rules': true,
+      'apply_rules': sanitizedSplits.every(
+        (s) => s['type'] != TransactionTypes.reconciliation,
+      ),
       'fire_webhooks': false,
+      'transactions': sanitizedSplits,
     };
     final response = await _remote.createTransaction(body);
     final extracted = SyncMappers.extractHydratedSplitsByExternalId(response);
@@ -267,7 +286,11 @@ extension _SyncRepositoryPush on SyncRepositoryImpl {
     }
     final sanitizedSplits = <Map<String, dynamic>>[
       for (final raw in rawSplits)
-        if (raw is Map<String, dynamic>) raw,
+        if (raw is Map<String, dynamic>)
+          SyncMappers.sanitizeSplitPayloadMap(
+            raw,
+            stripReconciledForbidden: true,
+          ),
     ];
     if (sanitizedSplits.isEmpty) {
       throw const AppError.validation(
@@ -275,6 +298,11 @@ extension _SyncRepositoryPush on SyncRepositoryImpl {
       );
     }
     final body = <String, dynamic>{
+      if (sanitizedSplits.length > 1)
+        'group_title': SyncMappers.resolveSplitGroupTitle(
+          decodedPayload,
+          sanitizedSplits,
+        ),
       'apply_rules': false,
       'fire_webhooks': false,
       'transactions': sanitizedSplits,
@@ -318,6 +346,9 @@ extension _SyncRepositoryPush on SyncRepositoryImpl {
     if (!await file.exists()) {
       throw const AppError.notFound('Local attachment file no longer exists.');
     }
+    if (await file.length() <= 0) {
+      throw const AppError.validation('Cannot upload an empty attachment file.');
+    }
 
     var remoteId = (item.remoteId?.trim().isNotEmpty == true)
         ? item.remoteId!.trim()
@@ -326,14 +357,40 @@ extension _SyncRepositoryPush on SyncRepositoryImpl {
 
     // Persist remoteId immediately after metadata POST so upload retries never duplicate it.
     if (remoteId == null || remoteId.isEmpty) {
+      var attachableId = attachment.attachableId.trim();
+      final numericId = RegExp(r'^\d+$');
+      if (!numericId.hasMatch(attachableId)) {
+        if (attachment.attachableType == 'TransactionJournal') {
+          final linkedTx = await _local.getTransactionByLocalId(attachableId) ??
+              await _local.findTransactionByRemoteOrExternal(
+                externalId: attachableId,
+              );
+          final resolvedJournalId = linkedTx?.transactionJournalId?.trim();
+          if (resolvedJournalId != null &&
+              numericId.hasMatch(resolvedJournalId)) {
+            attachableId = resolvedJournalId;
+            await _local.updateAttachmentAttachableId(
+              localId: attachment.localId,
+              attachableId: attachableId,
+            );
+          }
+        }
+        if (!numericId.hasMatch(attachableId)) {
+          throw const AppError.validation(
+            'Attachment is waiting for its transaction to sync.',
+          );
+        }
+      }
+
+      final clampedTitle =
+          FireflyTextUtils.clampShortName(attachment.title ?? '');
+      final clampedNotes = FireflyTextUtils.clampNotes(attachment.notes ?? '');
       final body = <String, dynamic>{
-        'filename': attachment.filename,
+        'filename': FireflyTextUtils.clampFilename(attachment.filename),
         'attachable_type': attachment.attachableType,
-        'attachable_id': attachment.attachableId,
-        if (attachment.title != null && attachment.title!.trim().isNotEmpty)
-          'title': attachment.title!.trim(),
-        if (attachment.notes != null && attachment.notes!.trim().isNotEmpty)
-          'notes': attachment.notes!.trim(),
+        'attachable_id': attachableId,
+        if (clampedTitle.isNotEmpty) 'title': clampedTitle,
+        if (clampedNotes.isNotEmpty) 'notes': clampedNotes,
       };
       final response = await _remote.createAttachment(body);
       final data = SyncMappers.extractDataObject(response);
@@ -440,6 +497,38 @@ extension _SyncRepositoryPush on SyncRepositoryImpl {
     final response = await _remote.createCategory(body);
     final data = SyncMappers.extractDataObject(response);
     final remoteRow = data != null ? SyncMappers.mapCategory(data, syncedAt) : null;
+    if (remoteRow == null) {
+      throw const AppError.server(
+        statusCode: 500,
+        message: 'Firefly III returned an empty category response.',
+      );
+    }
+
+    await _local.completeCategorySync(
+      queueItemId: item.id,
+      tempLocalId: item.entityLocalId,
+      remoteRow: remoteRow,
+    );
+  }
+
+  Future<void> _pushCategoryUpdate(SyncQueueData item) async {
+    final remoteId = (item.remoteId?.trim().isNotEmpty == true)
+        ? item.remoteId!.trim()
+        : item.entityLocalId.trim();
+    if (remoteId.isEmpty) {
+      throw const AppError.validation('Category ID is required for update.');
+    }
+    final body = SyncMappers.buildCategoryUpdateBody(item.payloadJson);
+    final name = body['name'];
+    if (name is! String || name.trim().isEmpty) {
+      throw const AppError.validation('Category name is required.');
+    }
+
+    final response = await _remote.updateCategory(remoteId, body);
+    final data = SyncMappers.extractDataObject(response);
+    final remoteRow = data != null
+        ? SyncMappers.mapCategory(data, DateTime.now().toUtc())
+        : null;
     if (remoteRow == null) {
       throw const AppError.server(
         statusCode: 500,

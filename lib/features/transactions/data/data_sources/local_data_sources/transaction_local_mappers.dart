@@ -227,15 +227,9 @@ EditorDefaults buildEditorDefaultsFromRows({
   required List<Transaction> recentTx,
   required List<Transaction> allTxForDelta,
 }) {
-  // Wallet/account picker shows real money accounts only (never merchants/revenue/system).
+  // Wallet/account picker shows real asset and liability accounts only (never cash/merchants/system).
   final accounts = allActiveAccounts
-      .where(
-        (a) =>
-            a.type == FireflyAccountTypes.asset ||
-            a.type == FireflyAccountTypes.cash ||
-            a.type == FireflyAccountTypes.liability ||
-            a.type == FireflyAccountTypes.liabilities,
-      )
+      .where((a) => FireflyAccountTypes.isAssetOrLiability(a.type))
       .toList();
 
   final expenseCatIds = <String>{};
@@ -467,33 +461,85 @@ Map<String, dynamic> buildFireflyTransactionPayload({
   String? transactionJournalId,
   required TransactionDraft draft,
 }) {
+  final isTransfer = draft.type == TransactionTypes.transfer;
   final isReconciliation = draft.type == TransactionTypes.reconciliation;
+  final clampedExternalId = FireflyTextUtils.clampShortName(externalId);
+  final clampedNotes = FireflyTextUtils.clampNotes(draft.notes ?? '');
   final split = <String, dynamic>{
     'type': draft.type,
     'date': draft.date.toIso8601String(),
-    'amount': MoneyUtils.toApiDecimalString(draft.amountMinor.abs(), decimalPlaces: draft.currencyDecimalPlaces),
-    'description': draft.description,
+    'amount': MoneyUtils.toApiDecimalString(
+      draft.amountMinor.abs(),
+      decimalPlaces: draft.currencyDecimalPlaces,
+    ),
+    'description': FireflyTextUtils.clampDescription(draft.description),
     'currency_code': draft.currencyCode,
-    'external_id': externalId,
+    if (clampedExternalId.isNotEmpty) 'external_id': clampedExternalId,
     'reconciled': draft.reconciled,
-    'tags': draft.tags,
-    if (transactionJournalId != null && transactionJournalId.isNotEmpty) 'transaction_journal_id': transactionJournalId,
-    if (draft.currencyId != null && draft.currencyId!.isNotEmpty) 'currency_id': draft.currencyId,
-    if (draft.sourceId != null && draft.sourceId!.isNotEmpty) 'source_id': draft.sourceId,
-    if (draft.sourceName != null && draft.sourceName!.isNotEmpty) 'source_name': draft.sourceName,
-    if (draft.destinationId != null && draft.destinationId!.isNotEmpty) 'destination_id': draft.destinationId,
-    if (draft.destinationName != null && draft.destinationName!.isNotEmpty) 'destination_name': draft.destinationName,
-    if (!isReconciliation && draft.categoryId != null && draft.categoryId!.isNotEmpty) 'category_id': draft.categoryId,
-    if (!isReconciliation && draft.categoryName != null && draft.categoryName!.isNotEmpty) 'category_name': draft.categoryName,
-    if (draft.notes != null && draft.notes!.isNotEmpty) 'notes': draft.notes,
+    'tags': FireflyTextUtils.clampTags(draft.tags),
+    if (transactionJournalId != null && transactionJournalId.isNotEmpty)
+      'transaction_journal_id': transactionJournalId,
+    if (draft.currencyId != null && draft.currencyId!.isNotEmpty)
+      'currency_id': draft.currencyId,
+    if (clampedNotes.isNotEmpty) 'notes': clampedNotes,
   };
 
+  final sourceId = draft.sourceId?.trim() ?? '';
+  final sourceName = FireflyTextUtils.clampShortName(draft.sourceName ?? '');
+  if (sourceId.isNotEmpty) {
+    split['source_id'] = sourceId;
+  } else if (!isReconciliation && sourceName.isNotEmpty) {
+    // Omit reconciliation counterparty name so Firefly auto-resolves it without 422.
+    split['source_name'] = sourceName;
+  }
+
+  final destId = draft.destinationId?.trim() ?? '';
+  final destName = FireflyTextUtils.clampShortName(draft.destinationName ?? '');
+  if (destId.isNotEmpty) {
+    split['destination_id'] = destId;
+  } else if (!isReconciliation && destName.isNotEmpty) {
+    split['destination_name'] = destName;
+  }
+
+  if (!isReconciliation) {
+    final categoryId = draft.categoryId?.trim() ?? '';
+    final categoryName =
+        FireflyTextUtils.clampShortName(draft.categoryName ?? '');
+    if (categoryId.isNotEmpty) split['category_id'] = categoryId;
+    if (categoryName.isNotEmpty) split['category_name'] = categoryName;
+  }
+
+  final budgetName = FireflyTextUtils.clampShortName(draft.budgetName ?? '');
   if (draft.budgetId != null && draft.budgetId!.trim().isNotEmpty) {
     split['budget_id'] = draft.budgetId!.trim();
   } else if (transactionJournalId != null && transactionJournalId.isNotEmpty) {
     split['budget_id'] = null;
-  } else if (draft.budgetName != null && draft.budgetName!.trim().isNotEmpty) {
-    split['budget_name'] = draft.budgetName!.trim();
+  } else if (budgetName.isNotEmpty) {
+    split['budget_name'] = budgetName;
+  }
+
+  final foreignCode = draft.foreignCurrencyCode?.trim() ?? '';
+  if (draft.foreignAmountMinor != null &&
+      draft.foreignAmountMinor! > 0 &&
+      foreignCode.isNotEmpty) {
+    final foreignDecimals =
+        draft.foreignCurrencyDecimalPlaces ?? draft.currencyDecimalPlaces;
+    split['foreign_amount'] = MoneyUtils.toApiDecimalString(
+      draft.foreignAmountMinor!.abs(),
+      decimalPlaces: foreignDecimals,
+    );
+    split['foreign_currency_code'] = foreignCode;
+  }
+
+  if (isTransfer) {
+    final piggyId = draft.piggyBankId?.trim() ?? '';
+    final piggyName =
+        FireflyTextUtils.clampShortName(draft.piggyBankName ?? '');
+    if (piggyId.isNotEmpty) {
+      split['piggy_bank_id'] = piggyId;
+    } else if (piggyName.isNotEmpty) {
+      split['piggy_bank_name'] = piggyName;
+    }
   }
 
   return <String, dynamic>{

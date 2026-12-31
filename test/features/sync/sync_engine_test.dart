@@ -2164,4 +2164,458 @@ void main() {
     final tags = await db.select(db.tags).get();
     expect(tags.map((t) => t.tag).toList()..sort(), <String>['groceries', 'travel']);
   });
+
+  test('reconciled update omits all forbidden keys and split-safe update preserves siblings and group_title', () {
+    final reconciledTx = Transaction(
+      localId: 'rec-tx',
+      remoteId: '77',
+      transactionJournalId: '7701',
+      type: TransactionTypes.transfer,
+      date: now,
+      amountMinor: 5000,
+      currencyCode: 'USD',
+      currencySymbol: r'$',
+      currencyDecimalPlaces: 2,
+      foreignAmountMinor: 650000,
+      foreignCurrencyCode: 'NPR',
+      foreignCurrencyDecimalPlaces: 2,
+      sourceId: '1',
+      sourceName: 'Bank A',
+      destinationId: '2',
+      destinationName: 'Bank B',
+      description: 'D' * 1200,
+      notes: 'Note ok',
+      reconciled: true,
+      isDeleted: false,
+      splitCount: 1,
+      syncState: SyncStates.pendingUpdate,
+      createdAt: now,
+      updatedAt: now,
+    );
+    final updateBody = SyncMappers.buildTransactionUpdateBody(
+      tx: reconciledTx,
+      transactionJournalId: '7701',
+      externalId: 'ext-rec',
+    );
+    final updateSplit = (updateBody['transactions'] as List).single as Map<String, dynamic>;
+    for (final forbidden in const <String>[
+      'amount',
+      'currency_code',
+      'currency_id',
+      'foreign_amount',
+      'foreign_currency_code',
+      'foreign_currency_id',
+      'source_id',
+      'source_name',
+      'destination_id',
+      'destination_name',
+    ]) {
+      expect(updateSplit.containsKey(forbidden), isFalse, reason: 'must omit $forbidden');
+    }
+    expect((updateSplit['description'] as String).length, FireflyTextUtils.maxDescriptionLength);
+
+    final group = <String, dynamic>{
+      'data': <String, dynamic>{
+        'id': '77',
+        'attributes': <String, dynamic>{
+          'group_title': 'Trip Receipt',
+          'transactions': <Map<String, dynamic>>[
+            <String, dynamic>{
+              'transaction_journal_id': '7701',
+              'type': 'transfer',
+              'date': '2026-12-20T10:00:00+00:00',
+              'amount': '50.00',
+              'description': 'Edited leg',
+              'reconciled': true,
+            },
+            <String, dynamic>{
+              'transaction_journal_id': '7702',
+              'type': 'withdrawal',
+              'date': '2026-12-20T10:00:00+00:00',
+              'amount': '20.00',
+              'currency_code': 'USD',
+              'foreign_amount': '2500.00',
+              'foreign_currency_code': 'NPR',
+              'source_name': 'Cash Wallet',
+              'destination_id': '30',
+              'category_id': 'c9',
+              'category_name': 'Dining',
+              'budget_id': 'b1',
+              'bill_id': 'bill-7',
+              'order': 2,
+              'piggy_bank_id': 'p1',
+              'piggy_bank_name': 'Holiday',
+              'notes': 'Keep me',
+              'tags': <String>['trip', 'trip'],
+              'external_id': 'ext-sib',
+              'reconciled': false,
+            },
+            <String, dynamic>{
+              'transaction_journal_id': '7703',
+              'type': 'withdrawal',
+              'date': '2026-12-20T10:00:00+00:00',
+              'amount': '10.00',
+              'currency_code': 'USD',
+              'foreign_amount': '1200.00',
+              'foreign_currency_code': 'NPR',
+              'source_id': '10',
+              'destination_name': 'Locked Merchant',
+              'description': 'Locked sibling',
+              'reconciled': true,
+            },
+          ],
+        },
+      },
+    };
+    final splitBody = SyncMappers.buildSplitSafeTransactionUpdateBody(
+      existingGroupJson: group,
+      tx: reconciledTx,
+      transactionJournalId: '7701',
+      externalId: 'ext-rec',
+    );
+    expect(splitBody['group_title'], 'Trip Receipt');
+    final splits = splitBody['transactions'] as List<Map<String, dynamic>>;
+    final sib = splits[1];
+    expect(sib['foreign_amount'], '2500.00');
+    expect(sib['foreign_currency_code'], 'NPR');
+    expect(sib['source_name'], 'Cash Wallet');
+    expect(sib['destination_id'], '30');
+    expect(sib['category_id'], 'c9');
+    expect(sib['bill_id'], 'bill-7');
+    expect(sib['order'], 2);
+    expect(sib['piggy_bank_id'], 'p1');
+    expect(sib['piggy_bank_name'], 'Holiday');
+    expect(sib['notes'], 'Keep me');
+    expect(sib['tags'], <String>['trip']);
+    expect(sib['external_id'], 'ext-sib');
+    final lockedSib = splits[2];
+    expect(lockedSib.containsKey('amount'), isFalse);
+    expect(lockedSib.containsKey('foreign_amount'), isFalse);
+    expect(lockedSib.containsKey('source_id'), isFalse);
+    expect(lockedSib.containsKey('destination_name'), isFalse);
+  });
+
+  test('multi-split update push strips reconciled forbidden keys and sets group_title', () async {
+    await db.into(db.transactions).insert(
+          TransactionsCompanion.insert(
+            localId: 'ms-1',
+            externalId: const Value('ms-1'),
+            remoteId: const Value('555'),
+            transactionJournalId: const Value('5551'),
+            type: TransactionTypes.withdrawal,
+            date: now,
+            amountMinor: 1000,
+            currencyCode: 'USD',
+            currencySymbol: r'$',
+            description: 'Split A',
+            splitCount: const Value(2),
+            syncState: const Value(SyncStates.pendingUpdate),
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+    await db.into(db.syncQueue).insert(
+          SyncQueueCompanion.insert(
+            id: 'q-ms-upd',
+            entityType: SyncEntityTypes.transaction,
+            entityLocalId: 'ms-1',
+            operation: SyncStates.pendingUpdate,
+            remoteId: const Value('555'),
+            payloadJson: '''
+{
+  "_amberfly_split_edit": true,
+  "transactions": [
+    {"transaction_journal_id":"5551","external_id":"ms-1","type":"withdrawal","amount":"10.00","source_id":"1","description":"Split A","reconciled":true},
+    {"transaction_journal_id":"5552","external_id":"ms-2","type":"reconciliation","amount":"5.00","source_name":"Auto Rec","destination_id":"1","description":"Split B","reconciled":false}
+  ]
+}''',
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+
+    Map<String, dynamic>? captured;
+    when(() => remote.updateTransaction('555', any())).thenAnswer((inv) async {
+      captured = inv.positionalArguments[1] as Map<String, dynamic>;
+      return <String, dynamic>{
+        'data': <String, dynamic>{
+          'id': '555',
+          'attributes': <String, dynamic>{
+            'transactions': <Map<String, dynamic>>[
+              <String, dynamic>{'transaction_journal_id': '5551', 'external_id': 'ms-1'},
+              <String, dynamic>{'transaction_journal_id': '5552', 'external_id': 'ms-2'},
+            ],
+          },
+        },
+      };
+    });
+
+    final res = await repo.runSync();
+    expect(res.isRight(), isTrue);
+    expect(captured!['group_title'], 'Split A');
+    final splits = captured!['transactions'] as List<Map<String, dynamic>>;
+    expect(splits[0].containsKey('amount'), isFalse);
+    expect(splits[0].containsKey('source_id'), isFalse);
+    expect(splits[1].containsKey('source_name'), isFalse);
+  });
+
+  test('attachment remaps localId/externalId on tx sync and enforces 0-byte and numeric attachable_id guards', () async {
+    await db.into(db.transactions).insert(
+          TransactionsCompanion.insert(
+            localId: 'tx-att',
+            externalId: const Value('ext-att'),
+            type: TransactionTypes.withdrawal,
+            date: now,
+            amountMinor: 1000,
+            currencyCode: 'USD',
+            currencySymbol: r'$',
+            description: 'Receipt',
+            syncState: const Value(SyncStates.pendingCreate),
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+    await db.into(db.attachments).insert(
+          AttachmentsCompanion.insert(
+            localId: 'att-remap-local',
+            attachableId: 'tx-att',
+            filename: 'a.pdf',
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+    await db.into(db.attachments).insert(
+          AttachmentsCompanion.insert(
+            localId: 'att-remap-ext',
+            attachableId: 'ext-att',
+            filename: 'b.pdf',
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+    await db.into(db.syncQueue).insert(
+          SyncQueueCompanion.insert(
+            id: 'q-tx-att',
+            entityType: SyncEntityTypes.transaction,
+            entityLocalId: 'tx-att',
+            operation: SyncStates.pendingCreate,
+            payloadJson: '{}',
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+    await local.completeTransactionSync(
+      queueItemId: 'q-tx-att',
+      localId: 'tx-att',
+      remoteId: '91',
+      transactionJournalId: '9101',
+    );
+    expect((await local.getAttachmentByLocalId('att-remap-local'))!.attachableId, '9101');
+    expect((await local.getAttachmentByLocalId('att-remap-ext'))!.attachableId, '9101');
+
+    // Split sync & split update remapping.
+    await db.into(db.transactions).insert(
+          TransactionsCompanion.insert(
+            localId: 'sp-att',
+            externalId: const Value('ext-sp-att'),
+            type: TransactionTypes.withdrawal,
+            date: now,
+            amountMinor: 500,
+            currencyCode: 'USD',
+            currencySymbol: r'$',
+            description: 'Split receipt',
+            syncState: const Value(SyncStates.pendingCreate),
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+    await db.into(db.attachments).insert(
+          AttachmentsCompanion.insert(
+            localId: 'att-sp-1',
+            attachableId: 'sp-att',
+            filename: 's1.pdf',
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+    await db.into(db.syncQueue).insert(
+          SyncQueueCompanion.insert(
+            id: 'q-sp-att',
+            entityType: SyncEntityTypes.transaction,
+            entityLocalId: 'sp-att',
+            operation: SyncStates.pendingCreate,
+            payloadJson: '{}',
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+    await local.completeSplitTransactionSync(
+      queueItemId: 'q-sp-att',
+      remoteId: '92',
+      byExternalId: const {
+        'ext-sp-att': (transactionJournalId: '9201', hydratedFields: null),
+      },
+      primaryJournalId: '9201',
+    );
+    expect((await local.getAttachmentByLocalId('att-sp-1'))!.attachableId, '9201');
+
+    // Attachment push guards: waiting for tx sync, then 0-byte rejection.
+    final tempDir = await Directory.systemTemp.createTemp('amberfly_sync_att');
+    addTearDown(() async {
+      if (await tempDir.exists()) await tempDir.delete(recursive: true);
+    });
+    final okFile = File('${tempDir.path}/ok.pdf')..writeAsBytesSync(<int>[1, 2, 3]);
+    final emptyFile = File('${tempDir.path}/empty.pdf')..writeAsBytesSync(const <int>[]);
+
+    await db.into(db.attachments).insert(
+          AttachmentsCompanion.insert(
+            localId: 'att-wait',
+            attachableId: 'unsynced-tx-id',
+            filename: 'wait.pdf',
+            localPath: Value(okFile.path),
+            syncState: const Value(SyncStates.pendingCreate),
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+    await db.into(db.syncQueue).insert(
+          SyncQueueCompanion.insert(
+            id: 'q-att-wait',
+            entityType: SyncEntityTypes.attachment,
+            entityLocalId: 'att-wait',
+            operation: SyncStates.pendingCreate,
+            payloadJson: '{"filename":"wait.pdf"}',
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+    await db.into(db.attachments).insert(
+          AttachmentsCompanion.insert(
+            localId: 'att-empty',
+            attachableId: '9101',
+            filename: 'empty.pdf',
+            localPath: Value(emptyFile.path),
+            syncState: const Value(SyncStates.pendingCreate),
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+    await db.into(db.syncQueue).insert(
+          SyncQueueCompanion.insert(
+            id: 'q-att-empty',
+            entityType: SyncEntityTypes.attachment,
+            entityLocalId: 'att-empty',
+            operation: SyncStates.pendingCreate,
+            payloadJson: '{"filename":"empty.pdf"}',
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+
+    final guardRes = await repo.runSync();
+    expect(guardRes.isRight(), isTrue);
+    final qWait = await local.getQueueItemById('q-att-wait');
+    expect(qWait!.status, SyncQueueStatus.failed);
+    expect(qWait.lastError, contains('waiting for its transaction'));
+    final qEmpty = await local.getQueueItemById('q-att-empty');
+    expect(qEmpty!.status, SyncQueueStatus.failed);
+    expect(qEmpty.lastError, contains('empty'));
+    verifyNever(() => remote.createAttachment(any()));
+  });
+
+  test('category pending_update pushes clamped body and handles 404 cleanly', () async {
+    await db.into(db.categories).insert(
+          CategoriesCompanion.insert(
+            id: 'cat-42',
+            name: 'Old',
+            color: const Value('111111'),
+            syncedAt: Value(now),
+          ),
+        );
+    await db.into(db.syncQueue).insert(
+          SyncQueueCompanion.insert(
+            id: 'q-cat-upd',
+            entityType: SyncEntityTypes.category,
+            entityLocalId: 'cat-42',
+            operation: SyncStates.pendingUpdate,
+            remoteId: const Value('cat-42'),
+            payloadJson: '{"name":"${'c' * 120}","color":"#aabbcc","notes":"${'n' * 10}"}',
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+    Map<String, dynamic>? captured;
+    when(() => remote.updateCategory('cat-42', any())).thenAnswer((inv) async {
+      captured = inv.positionalArguments[1] as Map<String, dynamic>;
+      return <String, dynamic>{
+        'data': <String, dynamic>{
+          'id': 'cat-42',
+          'attributes': <String, dynamic>{
+            'name': 'c' * 100,
+            'color': 'aabbcc',
+            'notes': 'n' * 10,
+          },
+        },
+      };
+    });
+
+    final ok = await repo.runSync();
+    expect(ok.isRight(), isTrue);
+    expect((captured!['name'] as String).length, 100);
+    expect(captured!['color'], 'aabbcc');
+    expect((await local.getQueueItemById('q-cat-upd'))!.status, SyncQueueStatus.completed);
+
+    await db.into(db.syncQueue).insert(
+          SyncQueueCompanion.insert(
+            id: 'q-cat-404',
+            entityType: SyncEntityTypes.category,
+            entityLocalId: 'cat-404',
+            operation: SyncStates.pendingUpdate,
+            remoteId: const Value('cat-404'),
+            payloadJson: '{"name":"Ghost"}',
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+    when(() => remote.updateCategory('cat-404', any())).thenThrow(
+      DioException(
+        requestOptions: RequestOptions(path: '/categories/cat-404'),
+        response: Response<dynamic>(
+          requestOptions: RequestOptions(path: '/categories/cat-404'),
+          statusCode: 404,
+        ),
+        type: DioExceptionType.badResponse,
+      ),
+    );
+    await repo.runSync();
+    final q404 = await local.getQueueItemById('q-cat-404');
+    expect(q404!.status, SyncQueueStatus.failed);
+    expect(q404.lastStatusCode, 404);
+  });
+
+  test('mapQueueRow extracts summary from first split description then group_title', () {
+    SyncQueueData row(String payload) => SyncQueueData(
+          id: 'q1',
+          entityType: SyncEntityTypes.transaction,
+          entityLocalId: 'tx1',
+          operation: SyncStates.pendingCreate,
+          payloadJson: payload,
+          status: SyncQueueStatus.pending,
+          attempts: 0,
+          createdAt: now,
+          updatedAt: now,
+        );
+    expect(
+      SyncMappers.mapQueueRow(
+        row('{"group_title":"Group","transactions":[{"description":"First Line"}]}'),
+      ).summary,
+      'First Line',
+    );
+    expect(
+      SyncMappers.mapQueueRow(
+        row('{"group_title":"Group Only","transactions":[{}]}'),
+      ).summary,
+      'Group Only',
+    );
+  });
 }

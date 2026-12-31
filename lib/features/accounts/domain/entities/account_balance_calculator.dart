@@ -107,30 +107,35 @@ class AccountBalanceCalculator {
   }
 
   /// Builds a native Firefly III `reconciliation` draft for adjusting an
-  /// `asset` or `cash` account balance to [targetBalanceMinor].
-  /// Returns `null` when the account is ineligible or the delta is zero.
+  /// `asset` account balance to [targetBalanceMinor].
+  /// Returns `null` when the account is ineligible, delta is zero, or delta exceeds API limits.
   static TransactionDraft? buildReconciliationDraft({
     required AccountEntity account,
     required int targetBalanceMinor,
     String? note,
     DateTime? date,
   }) {
-    if (account.type != FireflyAccountTypes.asset &&
-        account.type != FireflyAccountTypes.cash) {
+    if (account.type != FireflyAccountTypes.asset) {
       return null;
     }
 
     final delta = targetBalanceMinor - account.liveBalanceMinor;
     if (delta == 0) return null;
+    if (!FireflyTextUtils.isAmountWithinLimit(
+      delta.abs(),
+      decimalPlaces: account.currencyDecimalPlaces,
+    )) {
+      return null;
+    }
 
     final counterpartyName =
         '${account.name} reconciliation (${account.currencyCode})';
-    final trimmedNote = note?.trim();
-    final hasNote = trimmedNote != null && trimmedNote.isNotEmpty;
+    final clampedNote = note != null ? FireflyTextUtils.clampNotes(note) : '';
+    final hasNote = clampedNote.isNotEmpty;
     final defaultDescription =
         delta > 0 ? 'Balance Adjustment Income' : 'Balance Adjustment';
     final description = hasNote
-        ? FireflyTextUtils.sanitizeDescription(trimmedNote)
+        ? FireflyTextUtils.clampDescription(clampedNote)
         : defaultDescription;
 
     return TransactionDraft(
@@ -150,7 +155,7 @@ class AccountBalanceCalculator {
       destinationName: delta > 0 ? account.name : counterpartyName,
       destinationType: delta > 0 ? account.type : 'reconciliation',
       description: description,
-      notes: hasNote ? trimmedNote : null,
+      notes: hasNote ? clampedNote : null,
       reconciled: true,
     );
   }

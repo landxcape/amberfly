@@ -53,6 +53,34 @@ mixin _SyncLocalTransactionsMixin implements SyncLocalDataSource {
     );
   }
 
+  static final RegExp _numericJournalId = RegExp(r'^\d+$');
+
+  Future<void> _remapAttachmentsForTransaction({
+    required String localId,
+    String? externalId,
+    required String transactionJournalId,
+  }) async {
+    final jid = transactionJournalId.trim();
+    if (jid.isEmpty || !_numericJournalId.hasMatch(jid)) return;
+    final ext = externalId?.trim();
+    final hasExt = ext != null && ext.isNotEmpty;
+    await (_db.update(_db.attachments)
+          ..where(
+            (a) =>
+                a.attachableType.equals('TransactionJournal') &
+                (a.attachableId.equals(localId) |
+                    (hasExt
+                        ? a.attachableId.equals(ext)
+                        : const Constant(false))),
+          ))
+        .write(
+      AttachmentsCompanion(
+        attachableId: Value(jid),
+        updatedAt: Value(DateTime.now().toUtc()),
+      ),
+    );
+  }
+
   @override
   Future<void> completeTransactionSync({
     required String queueItemId,
@@ -68,6 +96,16 @@ mixin _SyncLocalTransactionsMixin implements SyncLocalDataSource {
         transactionJournalId: transactionJournalId,
         hydratedFields: hydratedFields,
       );
+      if (transactionJournalId != null && transactionJournalId.trim().isNotEmpty) {
+        final row = await (_db.select(_db.transactions)
+              ..where((t) => t.localId.equals(localId)))
+            .getSingleOrNull();
+        await _remapAttachmentsForTransaction(
+          localId: localId,
+          externalId: row?.externalId,
+          transactionJournalId: transactionJournalId,
+        );
+      }
       await markQueueCompleted(
         queueItemId,
         remoteId: remoteId,
@@ -88,6 +126,9 @@ mixin _SyncLocalTransactionsMixin implements SyncLocalDataSource {
       for (final entry in byExternalId.entries) {
         final base = entry.value.hydratedFields ?? const TransactionsCompanion();
         final journalId = entry.value.transactionJournalId;
+        final matchingRows = await (_db.select(_db.transactions)
+              ..where((t) => t.externalId.equals(entry.key)))
+            .get();
         await (_db.update(_db.transactions)..where((t) => t.externalId.equals(entry.key))).write(
           base.copyWith(
             remoteId: Value(remoteId),
@@ -97,6 +138,22 @@ mixin _SyncLocalTransactionsMixin implements SyncLocalDataSource {
             updatedAt: Value(now),
           ),
         );
+        if (journalId != null && journalId.trim().isNotEmpty) {
+          for (final row in matchingRows) {
+            await _remapAttachmentsForTransaction(
+              localId: row.localId,
+              externalId: entry.key,
+              transactionJournalId: journalId,
+            );
+          }
+          if (matchingRows.isEmpty) {
+            await _remapAttachmentsForTransaction(
+              localId: entry.key,
+              externalId: entry.key,
+              transactionJournalId: journalId,
+            );
+          }
+        }
       }
       await markQueueCompleted(
         queueItemId,
@@ -119,6 +176,9 @@ mixin _SyncLocalTransactionsMixin implements SyncLocalDataSource {
       for (final entry in byExternalId.entries) {
         final base = entry.value.hydratedFields ?? const TransactionsCompanion();
         final journalId = entry.value.transactionJournalId;
+        final matchingRows = await (_db.select(_db.transactions)
+              ..where((t) => t.externalId.equals(entry.key)))
+            .get();
         await (_db.update(_db.transactions)..where((t) => t.externalId.equals(entry.key))).write(
           base.copyWith(
             remoteId: Value(remoteId),
@@ -129,6 +189,22 @@ mixin _SyncLocalTransactionsMixin implements SyncLocalDataSource {
             updatedAt: Value(now),
           ),
         );
+        if (journalId != null && journalId.trim().isNotEmpty) {
+          for (final row in matchingRows) {
+            await _remapAttachmentsForTransaction(
+              localId: row.localId,
+              externalId: entry.key,
+              transactionJournalId: journalId,
+            );
+          }
+          if (matchingRows.isEmpty) {
+            await _remapAttachmentsForTransaction(
+              localId: entry.key,
+              externalId: entry.key,
+              transactionJournalId: journalId,
+            );
+          }
+        }
       }
       if (removedLocalIds.isNotEmpty) {
         await (_db.delete(_db.transactions)..where((t) => t.localId.isIn(removedLocalIds))).go();

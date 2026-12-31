@@ -97,8 +97,26 @@ class SyncMappers {
 
   static String formatLocalIsoWithOffset(DateTime dt) => _formatLocalIsoWithOffset(dt);
 
+  static String resolveSplitGroupTitle(
+    Map<String, dynamic> container,
+    List<Map<String, dynamic>> splits,
+  ) =>
+      _resolveSplitGroupTitle(container, splits);
+
+  static Map<String, dynamic> sanitizeSplitPayloadMap(
+    Map<String, dynamic> raw, {
+    bool stripReconciledForbidden = false,
+  }) =>
+      _sanitizeSplitPayloadMap(
+        raw,
+        stripReconciledForbidden: stripReconciledForbidden,
+      );
+
   static Map<String, dynamic> buildCategoryCreateBody(String payloadJson) =>
       _buildCategoryCreateBody(payloadJson);
+
+  static Map<String, dynamic> buildCategoryUpdateBody(String payloadJson) =>
+      _buildCategoryUpdateBody(payloadJson);
 
   static CurrenciesCompanion? mapCurrency(Map<String, dynamic> item) => _mapCurrency(item);
 
@@ -211,7 +229,18 @@ class SyncMappers {
 
   static SyncQueueItemEntity mapQueueRow(SyncQueueData row) {
     final decoded = decodePayload(row.payloadJson);
+    String? firstSplitDescription;
+    final rawTransactions = decoded['transactions'];
+    if (rawTransactions is List &&
+        rawTransactions.isNotEmpty &&
+        rawTransactions.first is Map<String, dynamic>) {
+      firstSplitDescription = _asString(
+        (rawTransactions.first as Map<String, dynamic>)['description'],
+      );
+    }
     final summary = _asString(decoded['description']) ??
+        firstSplitDescription ??
+        _asString(decoded['group_title']) ??
         _asString(decoded['name']) ??
         _asString(decoded['filename']) ??
         _asString(decoded['title']);

@@ -1,3 +1,4 @@
+import 'package:amberfly/core/constants/domain_constants.dart';
 import 'package:amberfly/core/error/app_error.dart';
 import 'package:amberfly/core/error/error_handler.dart';
 import 'package:amberfly/core/network/network_info.dart';
@@ -64,6 +65,20 @@ class CategoriesRepositoryImpl
     final trimmedName = name.trim();
     if (trimmedName.isEmpty) {
       return const Left(AppError.validation('Category name is required.'));
+    }
+    if (trimmedName.length > FireflyTextUtils.maxCategoryNameLength) {
+      return const Left(
+        AppError.validation(
+          'Category name must be ${FireflyTextUtils.maxCategoryNameLength} characters or fewer.',
+        ),
+      );
+    }
+    if ((notes?.trim().length ?? 0) > FireflyTextUtils.maxCategoryNotesLength) {
+      return const Left(
+        AppError.validation(
+          'Category notes must be ${FireflyTextUtils.maxCategoryNotesLength} characters or fewer.',
+        ),
+      );
     }
 
     final normalizedIconKey = _normalizeIconKey(iconKey);
@@ -132,6 +147,20 @@ class CategoriesRepositoryImpl
     if (trimmedName.isEmpty) {
       return const Left(AppError.validation('Category name is required.'));
     }
+    if (trimmedName.length > FireflyTextUtils.maxCategoryNameLength) {
+      return const Left(
+        AppError.validation(
+          'Category name must be ${FireflyTextUtils.maxCategoryNameLength} characters or fewer.',
+        ),
+      );
+    }
+    if ((notes?.trim().length ?? 0) > FireflyTextUtils.maxCategoryNotesLength) {
+      return const Left(
+        AppError.validation(
+          'Category notes must be ${FireflyTextUtils.maxCategoryNotesLength} characters or fewer.',
+        ),
+      );
+    }
 
     final normalizedIconKey = _normalizeIconKey(iconKey);
     final localResult = await ErrorHandler.guard(
@@ -152,14 +181,39 @@ class CategoriesRepositoryImpl
       );
     }
 
+    if (!syncRemote) {
+      return Right((category: localCategory, syncedRemote: false));
+    }
+
     // Never PUT a local UUID that has not been created on Firefly III yet.
-    if (!syncRemote || localCategory.isPendingSync) {
+    final pendingCreateResult = await ErrorHandler.guard(
+      () => _localDataSource.hasPendingCategoryCreate(id),
+    );
+    final hasPendingCreate = pendingCreateResult.fold((_) => null, (v) => v);
+    if (hasPendingCreate == null) {
+      return pendingCreateResult.fold(
+        Left.new,
+        (_) => Right((category: localCategory, syncedRemote: false)),
+      );
+    }
+    if (hasPendingCreate) {
       return Right((category: localCategory, syncedRemote: false));
     }
 
     final connected = await _networkInfo.isConnected;
     if (!connected) {
-      return Right((category: localCategory, syncedRemote: false));
+      return ErrorHandler.guard(() async {
+        await _localDataSource.queueCategoryUpdate(
+          id: id,
+          name: trimmedName,
+          color: color,
+          notes: notes,
+        );
+        return (
+          category: localCategory.copyWith(isPendingSync: true),
+          syncedRemote: false,
+        );
+      });
     }
 
     final remoteResult = await ErrorHandler.guard(
@@ -170,7 +224,10 @@ class CategoriesRepositoryImpl
           color: color,
           notes: notes,
         );
-        final saved = await _localDataSource.upsertRemoteCategory(updated);
+        final saved = await _localDataSource.upsertRemoteCategory(
+          updated,
+          clearPendingUpdate: true,
+        );
         if (saved == null) {
           throw const FormatException('Invalid category response from server.');
         }
@@ -184,9 +241,20 @@ class CategoriesRepositoryImpl
     );
 
     return remoteResult.fold(
-      (error) {
+      (error) async {
         if (error.isOfflineOrTransient) {
-          return Right((category: localCategory, syncedRemote: false));
+          return ErrorHandler.guard(() async {
+            await _localDataSource.queueCategoryUpdate(
+              id: id,
+              name: trimmedName,
+              color: color,
+              notes: notes,
+            );
+            return (
+              category: localCategory.copyWith(isPendingSync: true),
+              syncedRemote: false,
+            );
+          });
         }
         return Left(error);
       },

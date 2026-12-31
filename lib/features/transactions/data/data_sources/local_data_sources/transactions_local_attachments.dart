@@ -76,21 +76,32 @@ mixin _TransactionsLocalAttachmentsMixin {
   }) async {
     final now = DateTime.now().toUtc();
     final localId = _uuid.v4();
+    final clampedFilename = FireflyTextUtils.clampFilename(filename);
+    final rawTitle =
+        title != null ? FireflyTextUtils.clampShortName(title) : '';
+    final clampedTitle = rawTitle.isEmpty ? null : rawTitle;
     final docsDir = await getApplicationDocumentsDirectory();
     final targetDir = Directory(p.join(docsDir.path, 'attachments'));
     if (!await targetDir.exists()) {
       await targetDir.create(recursive: true);
     }
-    final safeName = filename.replaceAll(RegExp(r'[^\w.\-+]'), '_');
+    final safeName = FireflyTextUtils.clampFilename(
+      clampedFilename.replaceAll(RegExp(r'[^\w.\-+]'), '_'),
+      maxLength: 200,
+    );
     final targetPath = p.join(targetDir.path, '${localId}_$safeName');
     final copied = await File(sourceFilePath).copy(targetPath);
     final size = await copied.length();
+    if (size <= 0) {
+      await copied.delete();
+      throw const FormatException('Cannot attach an empty file.');
+    }
 
     final payloadJson = jsonEncode(<String, dynamic>{
-      'filename': filename,
+      'filename': clampedFilename,
       'attachable_type': 'TransactionJournal',
       'attachable_id': journalId,
-      if (title != null && title.trim().isNotEmpty) 'title': title.trim(),
+      'title': ?clampedTitle,
     });
 
     await _db.transaction(() async {
@@ -99,8 +110,8 @@ mixin _TransactionsLocalAttachmentsMixin {
               localId: localId,
               attachableType: const Value('TransactionJournal'),
               attachableId: journalId,
-              filename: filename,
-              title: Value(title?.trim().isEmpty == true ? null : title?.trim()),
+              filename: clampedFilename,
+              title: Value(clampedTitle),
               size: Value(size),
               localPath: Value(targetPath),
               syncState: const Value(SyncStates.pendingCreate),

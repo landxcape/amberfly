@@ -164,6 +164,11 @@ abstract interface class SyncLocalDataSource {
     String? downloadUrl,
   });
 
+  Future<void> updateAttachmentAttachableId({
+    required String localId,
+    required String attachableId,
+  });
+
   Future<void> completeAttachmentSync({
     required String queueItemId,
     required String localId,

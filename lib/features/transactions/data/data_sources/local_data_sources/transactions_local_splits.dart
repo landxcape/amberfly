@@ -49,7 +49,10 @@ mixin _TransactionsLocalSplitsMixin {
         splitMaps.add(txList.first as Map<String, dynamic>);
       }
 
+      final firstDesc = FireflyTextUtils.clampDescription(drafts.first.description);
       final payloadJson = jsonEncode(<String, dynamic>{
+        if (splitMaps.length > 1)
+          'group_title': firstDesc.isNotEmpty ? firstDesc : 'Split transaction',
         'error_if_duplicate_hash': false,
         'apply_rules': true,
         'fire_webhooks': false,
@@ -263,7 +266,11 @@ mixin _TransactionsLocalSplitsMixin {
               ? primaryExisting!.externalId!
               : primaryId;
 
+      final firstDesc =
+          FireflyTextUtils.clampDescription(lines.first.draft.description);
       final payloadJson = jsonEncode(<String, dynamic>{
+        if (splitMaps.length > 1)
+          'group_title': firstDesc.isNotEmpty ? firstDesc : 'Split transaction',
         'apply_rules': false,
         'fire_webhooks': false,
         'transactions': splitMaps,

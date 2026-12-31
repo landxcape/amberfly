@@ -247,6 +247,21 @@ mixin _SyncLocalEntitiesMixin implements SyncLocalDataSource {
   }
 
   @override
+  Future<void> updateAttachmentAttachableId({
+    required String localId,
+    required String attachableId,
+  }) {
+    return (_db.update(_db.attachments)
+          ..where((a) => a.localId.equals(localId)))
+        .write(
+      AttachmentsCompanion(
+        attachableId: Value(attachableId),
+        updatedAt: Value(DateTime.now().toUtc()),
+      ),
+    );
+  }
+
+  @override
   Future<void> markAttachmentRemoteCreated({
     required String queueItemId,
     required String localId,

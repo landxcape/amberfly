@@ -124,4 +124,46 @@ void main() {
     expect(payload.containsKey('iconKey'), isFalse);
     expect(payload.containsKey('icon_key'), isFalse);
   });
+
+  test('clamps name/notes and normalizes 6-hex color in offline create and queued update', () async {
+    final created = await dataSource.createOfflineCategory(
+      name: 'n' * 120,
+      color: '#a1b2c3',
+      notes: 'x' * 70000,
+    );
+    expect(created.name.length, 100);
+    expect(created.color, 'a1b2c3');
+    expect(created.notes!.length, 65535);
+
+    await dataSource.upsertRemoteCategories([
+      {
+        'id': 'cat-sync',
+        'attributes': {'name': 'Bills', 'color': '112233'},
+      },
+    ]);
+    await dataSource.queueCategoryUpdate(
+      id: 'cat-sync',
+      name: 'Utilities',
+      color: 'not-hex',
+      notes: 'Monthly',
+    );
+    await dataSource.queueCategoryUpdate(
+      id: 'cat-sync',
+      name: 'Home Utilities',
+      color: '#DDEEFF',
+      notes: 'Updated',
+    );
+
+    final qRows = await (db.select(db.syncQueue)
+          ..where((q) => q.entityLocalId.equals('cat-sync')))
+        .get();
+    expect(qRows, hasLength(1));
+    expect(qRows.single.operation, 'pending_update');
+    expect(qRows.single.remoteId, 'cat-sync');
+    expect(jsonDecode(qRows.single.payloadJson), {
+      'name': 'Home Utilities',
+      'color': 'DDEEFF',
+      'notes': 'Updated',
+    });
+  });
 }

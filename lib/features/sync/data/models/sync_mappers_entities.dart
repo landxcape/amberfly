@@ -2,14 +2,29 @@ part of 'sync_mappers.dart';
 
 Map<String, dynamic> _buildCategoryCreateBody(String payloadJson) {
   final decoded = SyncMappers.decodePayload(payloadJson);
-  final name = _asString(decoded['name'])?.trim() ?? '';
-  final notes = _asString(decoded['notes'])?.trim();
-  final color = _asString(decoded['color'])?.trim();
+  final name = FireflyTextUtils.clampCategoryName(_asString(decoded['name']) ?? '');
+  final rawNotes = _asString(decoded['notes']);
+  final notes = rawNotes != null ? FireflyTextUtils.clampCategoryNotes(rawNotes) : '';
+  final color = FireflyTextUtils.normalizeCategoryColor(_asString(decoded['color']));
 
   return <String, dynamic>{
     'name': name,
-    if (notes != null && notes.isNotEmpty) 'notes': notes,
-    if (color != null && color.isNotEmpty) 'color': color,
+    if (notes.isNotEmpty) 'notes': notes,
+    'color': ?color,
+  };
+}
+
+Map<String, dynamic> _buildCategoryUpdateBody(String payloadJson) {
+  final decoded = SyncMappers.decodePayload(payloadJson);
+  final name = FireflyTextUtils.clampCategoryName(_asString(decoded['name']) ?? '');
+  final rawNotes = _asString(decoded['notes']);
+  final notes = rawNotes != null ? FireflyTextUtils.clampCategoryNotes(rawNotes) : '';
+  final color = FireflyTextUtils.normalizeCategoryColor(_asString(decoded['color']));
+
+  return <String, dynamic>{
+    'name': name,
+    'color': color,
+    'notes': notes.isNotEmpty ? notes : null,
   };
 }
 

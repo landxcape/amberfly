@@ -1,3 +1,4 @@
+import 'package:amberfly/core/constants/domain_constants.dart';
 import 'package:amberfly/core/network/firefly_api_service.dart';
 
 abstract interface class CategoriesRemoteDataSource {
@@ -73,10 +74,13 @@ class CategoriesRemoteDataSourceImpl implements CategoriesRemoteDataSource {
     String? color,
     String? notes,
   }) async {
+    final normalizedColor = FireflyTextUtils.normalizeCategoryColor(color);
+    final clampedNotes =
+        notes != null ? FireflyTextUtils.clampCategoryNotes(notes) : '';
     final body = <String, dynamic>{
-      'name': name.trim(),
-      if (color != null && color.trim().isNotEmpty) 'color': color.trim().replaceAll('#', ''),
-      if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
+      'name': FireflyTextUtils.clampCategoryName(name),
+      'color': ?normalizedColor,
+      if (clampedNotes.isNotEmpty) 'notes': clampedNotes,
     };
 
     final response = asJsonMap(await _api.createCategory(body));
@@ -98,12 +102,12 @@ class CategoriesRemoteDataSourceImpl implements CategoriesRemoteDataSource {
     String? notes,
   }) async {
     // Firefly III has no icon field; never send local-only iconKey.
+    final clampedNotes =
+        notes != null ? FireflyTextUtils.clampCategoryNotes(notes) : '';
     final body = <String, dynamic>{
-      'name': name.trim(),
-      'color': color != null && color.trim().isNotEmpty
-          ? color.trim().replaceAll('#', '')
-          : null,
-      'notes': notes != null && notes.trim().isNotEmpty ? notes.trim() : null,
+      'name': FireflyTextUtils.clampCategoryName(name),
+      'color': FireflyTextUtils.normalizeCategoryColor(color),
+      'notes': clampedNotes.isNotEmpty ? clampedNotes : null,
     };
 
     final response = asJsonMap(await _api.updateCategory(id, body));

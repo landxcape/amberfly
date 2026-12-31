@@ -11,7 +11,10 @@ abstract interface class CategoriesLocalDataSource {
   Future<List<CategoryEntity>> getCategories();
   Future<bool> hasLocalCategories();
   Future<List<CategoryEntity>> upsertRemoteCategories(List<Map<String, dynamic>> items);
-  Future<CategoryEntity?> upsertRemoteCategory(Map<String, dynamic> item);
+  Future<CategoryEntity?> upsertRemoteCategory(
+    Map<String, dynamic> item, {
+    bool clearPendingUpdate = false,
+  });
   Future<CategoryEntity> createOfflineCategory({
     required String name,
     String? color,
@@ -28,6 +31,13 @@ abstract interface class CategoriesLocalDataSource {
     String? color,
     String? notes,
     String? iconKey,
+  });
+  Future<bool> hasPendingCategoryCreate(String id);
+  Future<void> queueCategoryUpdate({
+    required String id,
+    required String name,
+    String? color,
+    String? notes,
   });
 }
 
@@ -117,12 +127,28 @@ class CategoriesLocalDataSourceImpl implements CategoriesLocalDataSource {
   }
 
   @override
-  Future<CategoryEntity?> upsertRemoteCategory(Map<String, dynamic> item) async {
+  Future<CategoryEntity?> upsertRemoteCategory(
+    Map<String, dynamic> item, {
+    bool clearPendingUpdate = false,
+  }) async {
     final now = DateTime.now().toUtc();
     final companion = parseFireflyCategory(item, syncedAt: now);
     if (companion == null) return null;
 
-    await _db.into(_db.categories).insertOnConflictUpdate(companion);
+    await _db.transaction(() async {
+      await _db.into(_db.categories).insertOnConflictUpdate(companion);
+      if (clearPendingUpdate) {
+        await (_db.delete(_db.syncQueue)
+              ..where(
+                (t) =>
+                    t.entityType.equals(SyncEntityTypes.category) &
+                    t.entityLocalId.equals(companion.id.value) &
+                    t.operation.equals(SyncStates.pendingUpdate) &
+                    t.status.isNotValue(SyncQueueStatus.completed),
+              ))
+            .go();
+      }
+    });
     final iconMap = await _readIconMap();
     return CategoryEntity(
       id: companion.id.value,
@@ -144,11 +170,11 @@ class CategoriesLocalDataSourceImpl implements CategoriesLocalDataSource {
   }) async {
     final now = DateTime.now().toUtc();
     final localId = _uuid.v4();
-    final normalizedName = name.trim();
-    final normalizedColor = color != null && color.trim().isNotEmpty
-        ? color.trim().replaceAll('#', '')
-        : null;
-    final normalizedNotes = notes != null && notes.trim().isNotEmpty ? notes.trim() : null;
+    final normalizedName = FireflyTextUtils.clampCategoryName(name);
+    final normalizedColor = FireflyTextUtils.normalizeCategoryColor(color);
+    final clampedNotes =
+        notes != null ? FireflyTextUtils.clampCategoryNotes(notes) : '';
+    final normalizedNotes = clampedNotes.isNotEmpty ? clampedNotes : null;
     final normalizedIconKey = iconKey != null && iconKey.trim().isNotEmpty
         ? iconKey.trim().toLowerCase()
         : null;
@@ -217,11 +243,11 @@ class CategoriesLocalDataSourceImpl implements CategoriesLocalDataSource {
     String? iconKey,
   }) async {
     final now = DateTime.now().toUtc();
-    final normalizedName = name.trim();
-    final normalizedColor = color != null && color.trim().isNotEmpty
-        ? color.trim().replaceAll('#', '')
-        : null;
-    final normalizedNotes = notes != null && notes.trim().isNotEmpty ? notes.trim() : null;
+    final normalizedName = FireflyTextUtils.clampCategoryName(name);
+    final normalizedColor = FireflyTextUtils.normalizeCategoryColor(color);
+    final clampedNotes =
+        notes != null ? FireflyTextUtils.clampCategoryNotes(notes) : '';
+    final normalizedNotes = clampedNotes.isNotEmpty ? clampedNotes : null;
     final normalizedIconKey = iconKey != null && iconKey.trim().isNotEmpty
         ? iconKey.trim().toLowerCase()
         : null;
@@ -237,7 +263,7 @@ class CategoriesLocalDataSourceImpl implements CategoriesLocalDataSource {
       );
       await _writeIconKey(id, normalizedIconKey);
 
-      // Keep any queued pendingCreate payload in sync with local edits (no iconKey).
+      // Keep any queued pendingCreate/pendingUpdate payload in sync with local edits (no iconKey).
       final payload = <String, dynamic>{
         'name': normalizedName,
         'color': ?normalizedColor,
@@ -248,7 +274,8 @@ class CategoriesLocalDataSourceImpl implements CategoriesLocalDataSource {
               (t) =>
                   t.entityType.equals(SyncEntityTypes.category) &
                   t.entityLocalId.equals(id) &
-                  t.operation.equals(SyncStates.pendingCreate) &
+                  (t.operation.equals(SyncStates.pendingCreate) |
+                      t.operation.equals(SyncStates.pendingUpdate)) &
                   t.status.isNotValue(SyncQueueStatus.completed),
             ))
           .write(
@@ -271,6 +298,83 @@ class CategoriesLocalDataSourceImpl implements CategoriesLocalDataSource {
         updatedAt: now.toIso8601String(),
       ),
     );
+  }
+
+  @override
+  Future<bool> hasPendingCategoryCreate(String id) async {
+    final row = await (_db.select(_db.syncQueue)
+          ..where(
+            (t) =>
+                t.entityType.equals(SyncEntityTypes.category) &
+                t.entityLocalId.equals(id) &
+                t.operation.equals(SyncStates.pendingCreate) &
+                t.status.isNotValue(SyncQueueStatus.completed),
+          )
+          ..limit(1))
+        .getSingleOrNull();
+    return row != null;
+  }
+
+  @override
+  Future<void> queueCategoryUpdate({
+    required String id,
+    required String name,
+    String? color,
+    String? notes,
+  }) async {
+    final now = DateTime.now().toUtc();
+    final normalizedName = FireflyTextUtils.clampCategoryName(name);
+    final normalizedColor = FireflyTextUtils.normalizeCategoryColor(color);
+    final clampedNotes =
+        notes != null ? FireflyTextUtils.clampCategoryNotes(notes) : '';
+    final normalizedNotes = clampedNotes.isNotEmpty ? clampedNotes : null;
+    final payloadJson = jsonEncode(<String, dynamic>{
+      'name': normalizedName,
+      'color': ?normalizedColor,
+      'notes': ?normalizedNotes,
+    });
+
+    await _db.transaction(() async {
+      final existing = await (_db.select(_db.syncQueue)
+            ..where(
+              (t) =>
+                  t.entityType.equals(SyncEntityTypes.category) &
+                  t.entityLocalId.equals(id) &
+                  t.operation.equals(SyncStates.pendingUpdate) &
+                  t.status.isNotValue(SyncQueueStatus.completed),
+            )
+            ..limit(1))
+          .getSingleOrNull();
+
+      if (existing != null) {
+        await (_db.update(_db.syncQueue)
+              ..where((t) => t.id.equals(existing.id)))
+            .write(
+          SyncQueueCompanion(
+            payloadJson: Value(payloadJson),
+            remoteId: Value(id),
+            status: const Value(SyncQueueStatus.pending),
+            lastError: const Value(null),
+            updatedAt: Value(now),
+          ),
+        );
+        return;
+      }
+
+      await _db.into(_db.syncQueue).insert(
+            SyncQueueCompanion(
+              id: Value(_uuid.v4()),
+              entityType: const Value(SyncEntityTypes.category),
+              entityLocalId: Value(id),
+              operation: const Value(SyncStates.pendingUpdate),
+              remoteId: Value(id),
+              payloadJson: Value(payloadJson),
+              status: const Value(SyncQueueStatus.pending),
+              createdAt: Value(now),
+              updatedAt: Value(now),
+            ),
+          );
+    });
   }
 
   Future<Map<String, String>> _readIconMap() async {
