@@ -138,7 +138,9 @@
     "updated_online": "Category updated",
     "updated_offline": "Saved locally — will sync when online",
     "save_changes": "Save",
-    "icon_auto": "Auto"
+    "icon_auto": "Auto",
+    "name_too_long": "Category name must be 100 characters or fewer.",
+    "notes_too_long": "Notes must be 65,535 characters or fewer."
   },
   "transactions": {
     "ledger_title": "Ledger",
@@ -153,6 +155,7 @@
     "amount_invalid": "Enter an amount greater than zero",
     "description_label": "Description",
     "description_hint": "What was this for?",
+    "description_too_long": "Description must be 1000 characters or fewer",
     "source_label": "From account",
     "destination_label": "To account",
     "category_label": "Category",
@@ -236,7 +239,19 @@
     "foreign_currency_title": "Foreign currency",
     "attachment_added_offline": "Attachment queued for upload on sync",
     "attachment_delete_title": "Delete attachment?",
-    "attachment_delete_confirm": "Removes this attachment locally and deletes it from Firefly III on sync."
+    "attachment_delete_confirm": "Removes this attachment locally and deletes it from Firefly III on sync.",
+    "account_required": "Select an account.",
+    "transfer_incompatible_accounts": "Transfers must be between two asset accounts or two liability accounts.",
+    "transfer_foreign_currency_required": "Select a foreign currency for transfers between accounts with different currencies.",
+    "amount_too_large": "Amount must be less than 10,019,092,020.",
+    "reconciled_locked_hint": "This transaction is reconciled and locked.",
+    "description_hint_split": "Split description",
+    "calc_add": "Add",
+    "calc_subtract": "Subtract",
+    "calc_multiply": "Multiply",
+    "calc_divide": "Divide",
+    "calc_decimal": "Decimal point",
+    "calc_equals": "Equals"
   },
   "home": {
     "total_net_worth": "Total Net Worth",
@@ -354,7 +369,8 @@
     "adjust_delta_add": "Reconciliation will add {amount}.",
     "adjust_delta_sub": "Reconciliation will subtract {amount}.",
     "adjust_submit": "Adjust",
-    "adjust_saved": "Balance adjustment queued for sync."
+    "adjust_saved": "Balance adjustment queued for sync.",
+    "adjust_too_large": "Adjustment amount must be less than 10,019,092,020."
   },
   "sync": {
     "title": "Sync queue",
@@ -519,7 +535,28 @@
     "import_config_rule_set_category": "Set category",
     "import_config_rule_set_source": "Set source account",
     "import_config_rule_set_dest": "Set destination account",
-    "import_config_rule_add_tags": "Add tags (comma-separated)"
+    "import_config_rule_add_tags": "Add tags (comma-separated)",
+    "import_type_income": "Income",
+    "import_type_transfer": "Transfer",
+    "import_type_reconciliation": "Reconciliation",
+    "import_type_expense": "Expense",
+    "import_config_preset_standard": "Standard Firefly",
+    "import_config_preset_money_manager": "Money Manager",
+    "import_config_preset_custom": "Custom",
+    "import_config_target_type": "Type",
+    "import_config_target_date": "Date",
+    "import_config_target_amount": "Amount",
+    "import_config_target_account": "Account",
+    "import_config_target_source": "Source",
+    "import_config_target_destination": "Destination",
+    "import_config_target_currency": "Currency",
+    "import_config_target_category": "Category",
+    "import_config_target_description": "Description",
+    "import_config_target_notes": "Notes",
+    "import_config_target_external_id": "External ID",
+    "import_config_target_tags": "Tags",
+    "import_config_assign_tooltip": "Assign \"{header}\" to column",
+    "import_config_assigned": "Assigned \"{header}\"."
   },
   "settings": {
     "title": "Settings",
