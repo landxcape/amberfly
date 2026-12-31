@@ -19,6 +19,7 @@ import 'package:amberfly/features/transactions/presentation/widgets/category_pic
 import 'package:amberfly/features/transactions/presentation/widgets/editor_extras_sheets.dart';
 import 'package:amberfly/features/transactions/presentation/widgets/editor_sections.dart';
 import 'package:amberfly/core/utils/money_utils.dart';
+import 'package:amberfly/shared/widgets/layout/sliver_floating_chrome.dart';
 import 'package:amberfly/shared/widgets/states/state_views.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:file_picker/file_picker.dart';
@@ -84,7 +85,11 @@ class _TransactionEditorView extends StatelessWidget {
     }
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('transactions.saved_local'.tr())),
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        margin: dockClearedSnackBarMargin(context),
+        content: Text('transactions.saved_local'.tr()),
+      ),
     );
     context.pop(true);
   }
@@ -140,7 +145,11 @@ class _TransactionEditorView extends StatelessWidget {
                     );
                   case TransactionsDeleted():
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('transactions.deleted_local'.tr())),
+                      SnackBar(
+                        behavior: SnackBarBehavior.floating,
+                        margin: dockClearedSnackBarMargin(context),
+                        content: Text('transactions.deleted_local'.tr()),
+                      ),
                     );
                     context.pop(true);
                   case TransactionsActionFailed(:final error):

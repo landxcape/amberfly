@@ -44,6 +44,7 @@ final class SearchState {
     this.tagFilter,
     this.unbudgetedOnly = false,
     this.budgets = const <EditorBudgetOption>[],
+    this.availableTags = const <String>[],
     this.startDateFilter,
     this.endDateFilter,
     this.pendingOnly = false,
@@ -60,6 +61,7 @@ final class SearchState {
   final String? tagFilter;
   final bool unbudgetedOnly;
   final List<EditorBudgetOption> budgets;
+  final List<String> availableTags;
   final DateTime? startDateFilter;
   final DateTime? endDateFilter;
   final bool pendingOnly;
@@ -87,6 +89,7 @@ final class SearchState {
     Object? tagFilter = _searchSentinel,
     bool? unbudgetedOnly,
     List<EditorBudgetOption>? budgets,
+    List<String>? availableTags,
     Object? startDateFilter = _searchSentinel,
     Object? endDateFilter = _searchSentinel,
     bool? pendingOnly,
@@ -111,6 +114,7 @@ final class SearchState {
           : tagFilter as String?,
       unbudgetedOnly: unbudgetedOnly ?? this.unbudgetedOnly,
       budgets: budgets ?? this.budgets,
+      availableTags: availableTags ?? this.availableTags,
       startDateFilter: identical(startDateFilter, _searchSentinel)
           ? this.startDateFilter
           : startDateFilter as DateTime?,
@@ -138,6 +142,7 @@ final class SearchState {
         other.tagFilter == tagFilter &&
         other.unbudgetedOnly == unbudgetedOnly &&
         listEquals(other.budgets, budgets) &&
+        listEquals(other.availableTags, availableTags) &&
         other.startDateFilter == startDateFilter &&
         other.endDateFilter == endDateFilter &&
         other.pendingOnly == pendingOnly &&
@@ -156,6 +161,7 @@ final class SearchState {
         tagFilter,
         unbudgetedOnly,
         Object.hashAll(budgets),
+        Object.hashAll(availableTags),
         startDateFilter,
         endDateFilter,
         pendingOnly,

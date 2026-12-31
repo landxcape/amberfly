@@ -58,6 +58,8 @@ void main() {
     transactionsRepository = _MockTransactionsRepository();
     when(() => transactionsRepository.getBudgets())
         .thenAnswer((_) async => const Right(<EditorBudgetOption>[]));
+    when(() => transactionsRepository.getTags())
+        .thenAnswer((_) async => const Right(<String>[]));
   });
 
   SearchBloc buildBloc({bool withRepo = false}) => SearchBloc(
@@ -217,21 +219,55 @@ void main() {
     );
 
     blocTest<SearchBloc, SearchState>(
-      'SearchAllCleared clears budget filters but preserves loaded budgets',
+      'SearchStarted loads availableTags and defaults to empty on failure',
+      build: () {
+        when(() => transactionsRepository.getTags())
+            .thenAnswer((_) async => const Right(<String>['travel', 'food']));
+        when(() => getTransactions(filter: any(named: 'filter')))
+            .thenAnswer((_) async => const Right(<TransactionEntity>[]));
+        return buildBloc(withRepo: true);
+      },
+      act: (bloc) => bloc.add(const SearchStarted(initialTag: 'travel')),
+      verify: (bloc) {
+        expect(bloc.state.availableTags, const <String>['travel', 'food']);
+        expect(bloc.state.tagFilter, 'travel');
+      },
+    );
+
+    blocTest<SearchBloc, SearchState>(
+      'SearchStarted defaults availableTags to empty list when getTags fails',
+      build: () {
+        when(() => transactionsRepository.getTags()).thenAnswer(
+          (_) async => const Left(AppError.storage('boom')),
+        );
+        return buildBloc(withRepo: true);
+      },
+      act: (bloc) => bloc.add(const SearchStarted()),
+      verify: (bloc) {
+        expect(bloc.state.availableTags, isEmpty);
+      },
+    );
+
+    blocTest<SearchBloc, SearchState>(
+      'SearchAllCleared clears budget filters but preserves loaded budgets and tags',
       build: buildBloc,
       seed: () => const SearchState(
         budgetFilter: 'b-1',
+        tagFilter: 'travel',
         unbudgetedOnly: false,
         budgets: <EditorBudgetOption>[
           EditorBudgetOption(id: 'b-1', name: 'Groceries'),
         ],
+        availableTags: <String>['travel', 'food'],
       ),
       act: (bloc) => bloc.add(const SearchAllCleared()),
       verify: (bloc) {
         expect(bloc.state.budgetFilter, isNull);
+        expect(bloc.state.tagFilter, isNull);
         expect(bloc.state.unbudgetedOnly, isFalse);
         expect(bloc.state.hasQueryOrFilter, isFalse);
         expect(bloc.state.budgets, hasLength(1));
+        expect(bloc.state.availableTags, const <String>['travel', 'food']);
       },
     );
   });

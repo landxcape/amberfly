@@ -12,6 +12,7 @@ import 'package:amberfly/features/transactions/presentation/bloc/records_state.d
 import 'package:amberfly/features/transactions/presentation/widgets/display_options_sheet.dart';
 import 'package:amberfly/features/transactions/presentation/widgets/home_sections.dart';
 import 'package:amberfly/features/transactions/presentation/widgets/record_detail_sheet.dart';
+import 'package:amberfly/shared/widgets/layout/sliver_floating_chrome.dart';
 import 'package:amberfly/shared/widgets/month_picker_sheet.dart';
 import 'package:amberfly/shared/widgets/privacy_preferences_scope.dart';
 import 'package:amberfly/shared/widgets/states/state_views.dart';
@@ -192,13 +193,7 @@ class _HomeView extends StatelessWidget {
           ..showSnackBar(
             SnackBar(
               behavior: SnackBarBehavior.floating,
-              margin: EdgeInsets.fromLTRB(
-                AppSpacing.screenHorizontal,
-                AppSpacing.s0,
-                AppSpacing.screenHorizontal,
-                MediaQuery.paddingOf(context).bottom +
-                    AppSpacing.floatingSnackBarBottomMargin,
-              ),
+              margin: dockClearedSnackBarMargin(context),
               content: Text('transactions.deleted_local'.tr()),
               duration: AppMotion.undoDuration,
               action: SnackBarAction(
@@ -212,6 +207,8 @@ class _HomeView extends StatelessWidget {
       case RecordsActionFailed(:final error):
         messenger.showSnackBar(
           SnackBar(
+            behavior: SnackBarBehavior.floating,
+            margin: dockClearedSnackBarMargin(context),
             content: Text(error.displayMessage),
             duration: AppMotion.snackDuration,
           ),

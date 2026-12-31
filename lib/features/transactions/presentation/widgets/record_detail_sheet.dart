@@ -8,6 +8,7 @@ import 'package:amberfly/features/transactions/domain/entities/transaction_entit
 import 'package:amberfly/features/transactions/domain/entities/transaction_extras.dart';
 import 'package:amberfly/features/transactions/presentation/bloc/record_detail_bloc.dart';
 import 'package:amberfly/shared/widgets/floating_grain_sheet.dart';
+import 'package:amberfly/shared/widgets/layout/sliver_floating_chrome.dart';
 import 'package:amberfly/shared/widgets/states/state_views.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:file_picker/file_picker.dart';
@@ -446,7 +447,11 @@ class _RecordExtrasHost extends StatelessWidget {
             );
           case RecordDetailMessage(:final message, :final isKey):
             ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(isKey ? message.tr() : message)),
+              SnackBar(
+                behavior: SnackBarBehavior.floating,
+                margin: dockClearedSnackBarMargin(context),
+                content: Text(isKey ? message.tr() : message),
+              ),
             );
         }
       },

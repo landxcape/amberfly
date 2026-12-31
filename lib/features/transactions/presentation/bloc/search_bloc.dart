@@ -70,11 +70,17 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
         : null;
 
     var budgets = state.budgets;
+    var availableTags = state.availableTags;
     final repo = _transactionsRepo;
     if (repo != null) {
       final result = await repo.getBudgets();
       budgets = result.fold(
         (_) => const <EditorBudgetOption>[],
+        (items) => items,
+      );
+      final tagsResult = await repo.getTags();
+      availableTags = tagsResult.fold(
+        (_) => const <String>[],
         (items) => items,
       );
     }
@@ -85,6 +91,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
       tagFilter: tag,
       unbudgetedOnly: event.initialUnbudgetedOnly,
       budgets: budgets,
+      availableTags: availableTags,
       startDateFilter: event.initialStartDate,
       endDateFilter: event.initialEndDate,
     );
@@ -197,7 +204,12 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
   ) {
     _searchSeq++;
     _debounce?.cancel();
-    emit(SearchState(budgets: state.budgets));
+    emit(
+      SearchState(
+        budgets: state.budgets,
+        availableTags: state.availableTags,
+      ),
+    );
   }
 
   Future<void> _onRefreshed(

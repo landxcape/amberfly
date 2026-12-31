@@ -3,11 +3,14 @@ import 'package:amberfly/core/constants/route_constants.dart';
 import 'package:amberfly/core/di/injection_container.dart';
 import 'package:amberfly/core/error/app_error.dart';
 import 'package:amberfly/core/theme/amberfly_theme_extension.dart';
+import 'package:amberfly/core/theme/app_motion.dart';
 import 'package:amberfly/core/theme/app_spacing.dart';
 import 'package:amberfly/features/accounts/domain/entities/account_transaction_entity.dart';
 import 'package:amberfly/features/accounts/presentation/bloc/account_details_bloc.dart';
 import 'package:amberfly/features/accounts/presentation/widgets/account_details_sections.dart';
 import 'package:amberfly/features/accounts/presentation/widgets/adjust_balance_sheet.dart';
+import 'package:amberfly/features/transactions/domain/repositories/transactions_repository.dart';
+import 'package:amberfly/features/transactions/presentation/widgets/record_detail_sheet.dart';
 import 'package:amberfly/shared/widgets/layout/sliver_floating_chrome.dart';
 import 'package:amberfly/shared/widgets/privacy_preferences_scope.dart';
 import 'package:amberfly/shared/widgets/states/state_views.dart';
@@ -47,6 +50,100 @@ class _AccountDetailsView extends StatelessWidget {
 
   final String accountId;
   final bool obscured;
+
+  void _reload(BuildContext context, {required bool sortAscending}) {
+    context.read<AccountDetailsBloc>().add(
+          AccountDetailsStarted(
+            accountId: accountId,
+            sortAscending: sortAscending,
+          ),
+        );
+  }
+
+  Future<void> _onRecordTap(
+    BuildContext context, {
+    required String localId,
+    required bool sortAscending,
+    required bool effectiveObscured,
+  }) async {
+    final repo = sl<TransactionsRepository>();
+    final result = await repo.getTransactionById(localId);
+    if (!context.mounted) return;
+    final tx = result.fold((_) => null, (value) => value);
+    if (tx == null) {
+      await context.push<void>(RouteConstants.transactionEditPath(localId));
+      if (context.mounted) _reload(context, sortAscending: sortAscending);
+      return;
+    }
+
+    final action = await RecordDetailSheet.show(
+      context,
+      transaction: tx,
+      obscured: effectiveObscured,
+    );
+    if (action == null || !context.mounted) return;
+
+    switch (action) {
+      case RecordDetailAction.edit:
+        await context.push<void>(RouteConstants.transactionEditPath(tx.localId));
+        if (context.mounted) _reload(context, sortAscending: sortAscending);
+      case RecordDetailAction.duplicate:
+        await context.push<void>(
+          RouteConstants.transactionDuplicatePath(tx.localId),
+        );
+        if (context.mounted) _reload(context, sortAscending: sortAscending);
+      case RecordDetailAction.delete:
+        final deleteResult = await repo.deleteTransaction(tx.localId);
+        if (!context.mounted) return;
+        final deleteError = deleteResult.fold((e) => e, (_) => null);
+        final messenger = ScaffoldMessenger.of(context);
+        if (deleteError != null) {
+          messenger.showSnackBar(
+            SnackBar(
+              content: Text(deleteError.displayMessage),
+              duration: AppMotion.snackDuration,
+            ),
+          );
+          return;
+        }
+        final bloc = context.read<AccountDetailsBloc>();
+        _reload(context, sortAscending: sortAscending);
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text('transactions.deleted_local'.tr()),
+              duration: AppMotion.undoDuration,
+              action: SnackBarAction(
+                label: 'common.undo'.tr(),
+                onPressed: () async {
+                  final restoreResult =
+                      await repo.restoreTransaction(tx.localId);
+                  final restoreError =
+                      restoreResult.fold((e) => e, (_) => null);
+                  if (restoreError != null) {
+                    messenger.showSnackBar(
+                      SnackBar(
+                        content: Text(restoreError.displayMessage),
+                        duration: AppMotion.snackDuration,
+                      ),
+                    );
+                    return;
+                  }
+                  if (!bloc.isClosed) {
+                    bloc.add(
+                      AccountDetailsStarted(
+                        accountId: accountId,
+                        sortAscending: sortAscending,
+                      ),
+                    );
+                  }
+                },
+              ),
+            ),
+          );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -167,8 +264,12 @@ class _AccountDetailsView extends StatelessWidget {
                 onLoadMore: () => context
                     .read<AccountDetailsBloc>()
                     .add(const AccountDetailsLoadMoreRequested()),
-                onRecordTap: (localId) => context
-                    .push(RouteConstants.transactionEditPath(localId)),
+                onRecordTap: (localId) => _onRecordTap(
+                  context,
+                  localId: localId,
+                  sortAscending: state.sortAscending,
+                  effectiveObscured: effectiveObscured,
+                ),
                 onRefresh: () async {
                   final bloc = context.read<AccountDetailsBloc>();
                   final done = bloc.stream
@@ -342,11 +443,11 @@ class _AccountDetailsBody extends StatelessWidget {
                     ],
                   ),
                 SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(
+                  padding: EdgeInsets.fromLTRB(
                     AppSpacing.screenHorizontal,
                     AppSpacing.s0,
                     AppSpacing.screenHorizontal,
-                    AppSpacing.floatingDockClearance,
+                    MediaQuery.paddingOf(context).bottom + AppSpacing.s24,
                   ),
                   sliver: SliverToBoxAdapter(
                     child: Column(

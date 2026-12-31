@@ -16,6 +16,7 @@ import 'package:amberfly/features/transactions/presentation/widgets/editor_secti
 import 'package:amberfly/features/transactions/presentation/widgets/record_detail_sheet.dart';
 import 'package:amberfly/features/transactions/presentation/widgets/search_filter_bar.dart';
 import 'package:amberfly/shared/widgets/layout/sliver_floating_chrome.dart';
+import 'package:amberfly/shared/widgets/privacy_preferences_scope.dart';
 import 'package:refract_glass/refract_glass.dart';
 import 'package:amberfly/shared/widgets/states/state_views.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -97,10 +98,14 @@ class _SearchViewState extends State<_SearchView> {
     bloc.add(SearchBudgetFilterChanged(result.budgetId));
   }
 
-  Future<void> _onResultTap(TransactionEntity tx) async {
+  Future<void> _onResultTap(
+    TransactionEntity tx, {
+    required bool obscured,
+  }) async {
     final action = await RecordDetailSheet.show(
       context,
       transaction: tx,
+      obscured: obscured,
     );
     if (action == null || !mounted) return;
 
@@ -152,6 +157,7 @@ class _SearchViewState extends State<_SearchView> {
   Widget build(BuildContext context) {
     final palette = AmberflyThemeExtension.of(context);
     final textTheme = Theme.of(context).textTheme;
+    final hideBalances = PrivacyPreferencesScope.isHiddenOf(context);
 
     return BlocConsumer<SearchBloc, SearchState>(
       listenWhen: (previous, current) =>
@@ -167,6 +173,7 @@ class _SearchViewState extends State<_SearchView> {
           previous.tagFilter != current.tagFilter ||
           previous.unbudgetedOnly != current.unbudgetedOnly ||
           previous.budgets != current.budgets ||
+          previous.availableTags != current.availableTags ||
           previous.startDateFilter != current.startDateFilter ||
           previous.endDateFilter != current.endDateFilter ||
           previous.pendingOnly != current.pendingOnly ||
@@ -325,7 +332,12 @@ class _SearchViewState extends State<_SearchView> {
                       onClearTag: () =>
                           bloc.add(const SearchTagFilterChanged(null)),
                       onOpenTagPicker: () async {
-                        final tag = await showEditorAddTagDialog(context);
+                        final tag = await showEditorAddTagDialog(
+                          context,
+                          suggestedTags: state.availableTags,
+                          title: 'transactions.filter_by_tag'.tr(),
+                          confirmLabel: 'common.apply'.tr(),
+                        );
                         if (tag == null || !mounted) return;
                         bloc.add(SearchTagFilterChanged(tag));
                       },
@@ -359,7 +371,7 @@ class _SearchViewState extends State<_SearchView> {
                         ),
                       ),
                     ),
-                  _buildBodySliver(bloc, state, palette),
+                  _buildBodySliver(bloc, state, palette, hideBalances),
                   SliverPadding(
                     padding: EdgeInsets.only(
                       bottom: bottomInset + AppSpacing.s24,
@@ -379,6 +391,7 @@ class _SearchViewState extends State<_SearchView> {
     SearchBloc bloc,
     SearchState state,
     AmberflyThemeExtension palette,
+    bool hideBalances,
   ) {
     if (!state.hasQueryOrFilter) {
       return SliverFillRemaining(
@@ -435,7 +448,8 @@ class _SearchViewState extends State<_SearchView> {
             _SearchResultTile(
               tx: tx,
               query: trimmedQuery,
-              onTap: () => _onResultTap(tx),
+              obscured: hideBalances,
+              onTap: () => _onResultTap(tx, obscured: hideBalances),
             ),
             if (!isLast)
               Divider(
@@ -458,11 +472,13 @@ class _SearchResultTile extends StatelessWidget {
   const _SearchResultTile({
     required this.tx,
     required this.query,
+    required this.obscured,
     required this.onTap,
   });
 
   final TransactionEntity tx;
   final String query;
+  final bool obscured;
   final VoidCallback onTap;
 
   @override
@@ -586,6 +602,7 @@ class _SearchResultTile extends StatelessWidget {
                 currencySymbol: tx.currencySymbol,
                 decimalPlaces: tx.currencyDecimalPlaces,
                 transactionType: tx.type,
+                obscured: obscured,
                 useSemanticColor: true,
                 style: textTheme.labelLarge,
               ),

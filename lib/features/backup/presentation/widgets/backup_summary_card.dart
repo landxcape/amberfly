@@ -22,6 +22,29 @@ class BackupSummaryCard extends StatelessWidget {
     final palette = AmberflyThemeExtension.of(context);
     final textTheme = Theme.of(context).textTheme;
 
+    final metrics = [
+      _SummaryMetric(
+        label: 'backup.transactions_count'.tr(),
+        value: summary.transactionCount.toString(),
+        brightness: brightness,
+      ),
+      _SummaryMetric(
+        label: 'backup.accounts_count'.tr(),
+        value: summary.accountCount.toString(),
+        brightness: brightness,
+      ),
+      _SummaryMetric(
+        label: 'backup.categories_count'.tr(),
+        value: summary.categoryCount.toString(),
+        brightness: brightness,
+      ),
+      _SummaryMetric(
+        label: 'backup.pending_sync_count'.tr(),
+        value: summary.pendingSyncCount.toString(),
+        brightness: brightness,
+      ),
+    ];
+
     return GrainSurface(
       color: Color.lerp(
         palette.surface,
@@ -35,39 +58,54 @@ class BackupSummaryCard extends StatelessWidget {
       ),
       padding: const EdgeInsets.all(AppSpacing.s16),
       child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'backup.summary_title'.tr(),
-              style: textTheme.titleMedium,
-            ),
-            const SizedBox(height: AppSpacing.s12),
-            Wrap(
-              spacing: AppSpacing.s12,
-              runSpacing: AppSpacing.s12,
-              children: [
-                _SummaryMetric(
-                  label: 'backup.transactions_count'.tr(),
-                  value: summary.transactionCount.toString(),
-                  brightness: brightness,
-                ),
-                _SummaryMetric(
-                  label: 'backup.accounts_count'.tr(),
-                  value: summary.accountCount.toString(),
-                  brightness: brightness,
-                ),
-                _SummaryMetric(
-                  label: 'backup.categories_count'.tr(),
-                  value: summary.categoryCount.toString(),
-                  brightness: brightness,
-                ),
-                _SummaryMetric(
-                  label: 'backup.pending_sync_count'.tr(),
-                  value: summary.pendingSyncCount.toString(),
-                  brightness: brightness,
-                ),
-              ],
-            ),
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'backup.summary_title'.tr(),
+            style: textTheme.titleMedium,
+          ),
+          const SizedBox(height: AppSpacing.s12),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final stackVertically = constraints.maxWidth < 260 ||
+                  MediaQuery.textScalerOf(context).scale(1.0) >= 1.5;
+              if (stackVertically) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    metrics[0],
+                    const SizedBox(height: AppSpacing.s12),
+                    metrics[1],
+                    const SizedBox(height: AppSpacing.s12),
+                    metrics[2],
+                    const SizedBox(height: AppSpacing.s12),
+                    metrics[3],
+                  ],
+                );
+              }
+              return Column(
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: metrics[0]),
+                      const SizedBox(width: AppSpacing.s12),
+                      Expanded(child: metrics[1]),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.s12),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: metrics[2]),
+                      const SizedBox(width: AppSpacing.s12),
+                      Expanded(child: metrics[3]),
+                    ],
+                  ),
+                ],
+              );
+            },
+          ),
             if (summary.lastExportedPath != null) ...[
               const SizedBox(height: AppSpacing.s12),
               Text(
@@ -104,7 +142,6 @@ class _SummaryMetric extends StatelessWidget {
     return Semantics(
       label: '$label: $value',
       child: Container(
-        constraints: const BoxConstraints(minWidth: 120),
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.s12,
           vertical: AppSpacing.s8,

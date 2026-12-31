@@ -281,19 +281,31 @@ Future<bool> showEditorDeleteDialog(BuildContext context) async {
 Future<String?> showEditorAddTagDialog(
   BuildContext context, {
   List<String> suggestedTags = const <String>[],
+  String? title,
+  String? confirmLabel,
 }) async {
   final result = await showDialog<String>(
     context: context,
-    builder: (_) => _AddTagDialog(suggestedTags: suggestedTags),
+    builder: (_) => _AddTagDialog(
+      suggestedTags: suggestedTags,
+      title: title,
+      confirmLabel: confirmLabel,
+    ),
   );
   if (result == null || result.isEmpty) return null;
   return result;
 }
 
 class _AddTagDialog extends StatefulWidget {
-  const _AddTagDialog({required this.suggestedTags});
+  const _AddTagDialog({
+    required this.suggestedTags,
+    this.title,
+    this.confirmLabel,
+  });
 
   final List<String> suggestedTags;
+  final String? title;
+  final String? confirmLabel;
 
   @override
   State<_AddTagDialog> createState() => _AddTagDialogState();
@@ -314,7 +326,7 @@ class _AddTagDialogState extends State<_AddTagDialog> {
     final textTheme = Theme.of(context).textTheme;
 
     return AlertDialog(
-      title: Text('transactions.add_tag'.tr()),
+      title: Text(widget.title ?? 'transactions.add_tag'.tr()),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -366,7 +378,7 @@ class _AddTagDialogState extends State<_AddTagDialog> {
         ),
         FilledButton(
           onPressed: () => Navigator.of(context).pop(_controller.text.trim()),
-          child: Text('common.add'.tr()),
+          child: Text(widget.confirmLabel ?? 'common.add'.tr()),
         ),
       ],
     );

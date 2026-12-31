@@ -324,7 +324,7 @@ class _BackupScreenState extends State<BackupScreen> {
                       ),
                     ],
                   ),
-                  StatusBarFadeOverlay(topInset: topInset),
+                  if (topInset > 0) StatusBarFadeOverlay(topInset: topInset),
                 ],
               );
             }(),

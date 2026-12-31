@@ -409,7 +409,7 @@ class _LoadedBodyState extends State<_LoadedBody> {
               );
             },
           ),
-          StatusBarFadeOverlay(topInset: topInset),
+          if (topInset > 0) StatusBarFadeOverlay(topInset: topInset),
           if (widget.categories.isNotEmpty && !widget.isCreating)
             Positioned(
               right: AppSpacing.screenHorizontal,

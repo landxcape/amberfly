@@ -309,7 +309,9 @@ class _ConnectionScreenViewState extends State<_ConnectionScreenView> {
                               minHeight: AppSpacing.minTouchTarget,
                             ),
                             child: IconButton(
-                              tooltip: 'connection.pat_label'.tr(),
+                              tooltip: state.obscureToken
+                                  ? 'connection.show_token'.tr()
+                                  : 'connection.hide_token'.tr(),
                               icon: Icon(
                                 state.obscureToken
                                     ? Icons.visibility_outlined
@@ -338,25 +340,21 @@ class _ConnectionScreenViewState extends State<_ConnectionScreenView> {
                         width: AppSpacing.hairlineBorder,
                       ),
                       grainStrength: 0.045,
-                      child: Semantics(
-                        label: 'connection.insecure_http_label'.tr(),
-                        toggled: state.allowInsecureHttp,
-                        child: SwitchListTile(
-                          value: state.allowInsecureHttp,
-                          onChanged: isLoading
-                              ? null
-                              : (value) => bloc.add(
-                                    ConnectionEvent.insecureHttpToggled(
-                                      allowInsecureHttp: value,
-                                      serverUrl: _urlController.text,
-                                    ),
+                      child: SwitchListTile(
+                        value: state.allowInsecureHttp,
+                        onChanged: isLoading
+                            ? null
+                            : (value) => bloc.add(
+                                  ConnectionEvent.insecureHttpToggled(
+                                    allowInsecureHttp: value,
+                                    serverUrl: _urlController.text,
                                   ),
-                          title: Text(
-                            'connection.insecure_http_label'.tr(),
-                            style: textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
-                          ),
-                          shape: const RoundedSuperellipseBorder(borderRadius: AppRadius.br16),
+                                ),
+                        title: Text(
+                          'connection.insecure_http_label'.tr(),
+                          style: textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
                         ),
+                        shape: const RoundedSuperellipseBorder(borderRadius: AppRadius.br16),
                       ),
                     ),
                     AnimatedSize(
@@ -413,7 +411,7 @@ class _ConnectionScreenViewState extends State<_ConnectionScreenView> {
         ),
       ],
     ),
-    StatusBarFadeOverlay(topInset: topInset),
+    if (topInset > 0) StatusBarFadeOverlay(topInset: topInset),
   ],
 );
         },

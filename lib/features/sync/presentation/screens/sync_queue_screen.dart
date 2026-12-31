@@ -84,7 +84,13 @@ class _SyncQueueScreenState extends State<SyncQueueScreen> {
             AmberflyRefreshHost(
               topInset: topInset,
               onRefresh: () async {
-                context.read<SyncBloc>().add(const SyncEvent.refreshRequested());
+                final bloc = context.read<SyncBloc>();
+                final next = bloc.stream.first.timeout(
+                  const Duration(seconds: 5),
+                  onTimeout: () => bloc.state,
+                );
+                bloc.add(const SyncEvent.refreshRequested());
+                await next;
               },
               child: Stack(
                 children: [
@@ -112,7 +118,7 @@ class _SyncQueueScreenState extends State<SyncQueueScreen> {
                       ),
                     ],
                   ),
-                  StatusBarFadeOverlay(topInset: topInset),
+                  if (topInset > 0) StatusBarFadeOverlay(topInset: topInset),
                 ],
               ),
             ),
