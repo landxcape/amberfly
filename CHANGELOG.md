@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.8] - 2026-12-31
+
+### Added
+- Redesigned **More** tab into 4 clear groups with live sync refresh, flush `36dp` icon badges, and improved accessibility semantics (`MergeSemantics`); removed duplicate HTTP/`Last synced` metadata.
+- **AccountDetails** now opens `RecordDetailSheet` when tapping a transaction.
+- Privacy balance masking and tag suggestions in **Search**.
+- `showFloatingGrainSheet<T>()` shared helper for consistent floating glass/grain modal sheets.
+
+### Changed
+- Smooth 120fps light/dark theme switching via cached `ThemeData`, GPU `RawImage` crossfade, zero theme animation duration, distinct streams, synced `SystemUiOverlayStyle`, optimistic settings updates, and `'dark'` default parity.
+- Polished 2×2 `BackupSummaryCard`, **Connection**, and **Sync Queue** screens.
+
+### Fixed
+- Firefly III `v6.7.23` validation parity across core models, transaction editor, and offline sync: text/amount/account-type limits, split `group_title` and sibling preservation, reconciled lock and forbidden-key omission, attachment `localId -> journalId` remapping with 0-byte/numeric guards, offline category update sync, and asset-only reconciliation.
+- Multi-currency CSV import decimal/symbol parsing and Firefly III row validation.
+- WCAG `*Text` contrast on `SyncStatusPill`, dock-cleared `SnackBar` margins, and modal top safe-area/scroll behavior.
+
 ## [0.3.7] - 2026-12-31
 
 ### Fixed
