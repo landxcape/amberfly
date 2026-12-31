@@ -21,29 +21,29 @@ Grab the latest signed APK from [GitHub Releases](https://github.com/landxcape/a
 
 - **`arm64-v8a`**: recommended for almost all modern Android phones.
 - **`armeabi-v7a` / `x86_64` / `universal`**: older devices, emulators, or fallback.
-- Verify downloads with the included `SHA256SUMS.txt`.
+- Verify downloads with the included `SHA256SUMS.txt` or GitHub build provenance (`gh attestation verify <apk> --repo landxcape/amberfly`).
 
 For automatic updates without Google Play, add `https://github.com/landxcape/amberfly` in [Obtainium](https://github.com/ImranR98/Obtainium).
 
-> **Switching between GitHub APK and Google Play:** These builds use different signing keys, so Android cannot upgrade one over the other in place. Before uninstalling to switch, **export a JSON snapshot backup** (**Settings → Backup**) or confirm all offline changes are synced to your Firefly III server so you don't lose local data.
+> **Switching between GitHub APK and Google Play:** These builds use different signing keys, so Android cannot upgrade one over the other in place. Before uninstalling to switch, **export a JSON snapshot backup** (**More → Backup & CSV**) or confirm all offline changes are synced to your Firefly III server so you don't lose local data.
 
-> **Note:** Android-only for now. You'll need a running [Firefly III](https://www.firefly-iii.org/) instance (`v6.7.8+`) and a Personal Access Token.
+> **Note:** Android 7.0+ (API 24) only for now. Works standalone offline, or syncs with a running [Firefly III](https://www.firefly-iii.org/) instance (`v6.7.8+`) via a Personal Access Token.
 
 ## Features
 
-- **Offline-first Records & Search:** Browse, filter, and search transactions locally (`Category`, `Budget`, `Unbudgeted`, `Type`, `Pending`), with cursor pagination, category-first rows, and quick-jump date navigation.
+- **Offline-first Records & Search:** Browse, filter, and search transactions locally (`Category`, `Budget`, `Unbudgeted`, `Tag`, `Type`, `Pending`), with cursor pagination, category-first rows, and quick-jump date navigation.
 - **Analysis & Budgeting:** Local cashflow summaries, compact period selector (`1D`, `1W`, `1M`, `3M`, `6M`, `1Y`, `YTD`, `All`), budget/category pace bars with a `Today` pace marker, month-end spending projection, category donut chart, and 30-day Net Worth sparkline.
-- **Accounts & Piggy Banks:** View native Firefly III account types (`asset`, `liability`, `expense`, `revenue`), net-worth summary, linked liability/escrow pairs, piggy banks, and local balance reconciliation.
-- **Fast Transaction Editor:** Income, Expense, and Transfer tabs, notes, foreign currency input, piggy bank linking on transfers, attachment uploads, smart defaults from recent entries, and wrapped scrollable chips.
-- **Polish & Privacy:** Liquid glass navigation chrome, 20-preset pastel Theme Studio, custom category icons, auto-hiding quick-add button, and shake-to-hide balances.
-- **Sync, Backup & Import:** Offline outbox sync across Firefly III resources, configurable CSV import (`Standard Firefly`, `Money Manager`, custom column mapping and rules), CSV export, and JSON snapshot backup/restore.
+- **Accounts & Piggy Banks:** View native Firefly III account types (`asset`, `liability`, `expense`, `revenue`), net-worth summary, linked liability/escrow pairs, piggy banks, transaction detail sheet, and asset-only balance reconciliation.
+- **Fast Transaction Editor:** Income, Expense, and Transfer tabs, multi-split withdrawals, reconciled edit protection, notes, foreign currency input, piggy bank linking on transfers, attachment uploads, smart defaults from recent entries, and wrapped scrollable chips.
+- **Polish & Privacy:** Liquid glass navigation chrome, 20-preset pastel Theme Studio, smooth light/dark theme switching, custom category icons, quick-add button, and shake-to-hide balances.
+- **Sync, Backup & Import:** Offline outbox sync across Firefly III resources, multi-currency configurable CSV import (`Standard Firefly`, `Money Manager`, custom column mapping and rules — see the [CSV import config guide](doc/csv-import.md)), CSV export, and JSON snapshot backup/restore.
 
 ## Connecting to Firefly III
 
-Amberfly communicates directly with your own Firefly III instance via `/api/v1` using a **Personal Access Token** (**Options → Profile → OAuth → Personal Access Tokens** in Firefly III). No third-party backend or telemetry server is used.
+Amberfly communicates directly with your own Firefly III instance via `/api/v1` using a **Personal Access Token** (**Options → Profile → OAuth → Personal Access Tokens** in Firefly III). No third-party backend or telemetry server is used. Need a server first? Follow the official [Firefly III installation guide](https://docs.firefly-iii.org/how-to/firefly-iii/installation/).
 
 - **Recommended:** Expose Firefly III over **HTTPS** (for example via [Tailscale Serve](https://tailscale.com/kb/1242/tailscale-serve) or a reverse proxy such as Caddy, Nginx, or Traefik).
-- **Trusted local networks:** You can enable **Allow insecure HTTP** in-app for private LAN testing. Leave it off on untrusted networks.
+- **Trusted local networks:** You can enable **Allow insecure HTTP** in **More → Firefly III Connection** for private LAN testing. Leave it off on untrusted networks.
 - **Security:** Your server URL and token are stored locally using `flutter_secure_storage` (Android Keystore).
 
 ## Building from Source
@@ -83,9 +83,9 @@ flutter test --reporter compact
 
 Contributions are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) for setup details, commit conventions, and PR guidelines, and follow our [Code of Conduct](CODE_OF_CONDUCT.md).
 
-## Security
+## Security & Privacy
 
-To report a vulnerability privately, see [SECURITY.md](SECURITY.md).
+To report a vulnerability privately, see [SECURITY.md](SECURITY.md). For details on local storage and network requests, see [PRIVACY.md](PRIVACY.md).
 
 ## Changelog
 

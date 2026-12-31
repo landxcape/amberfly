@@ -94,6 +94,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - GitHub Actions CI (`ci.yml`) and tag-triggered signed Release CD (`release.yml`) publishing ABI-split APKs (`arm64-v8a`, `armeabi-v7a`, `x86_64`), a universal APK, a Play Store AAB, and `SHA256SUMS.txt`.
 - AGPL-3.0 `LICENSE`.
 
-[Unreleased]: https://github.com/landxcape/amberfly/compare/v0.3.3...HEAD
+[Unreleased]: https://github.com/landxcape/amberfly/compare/v0.3.9-rc.1...HEAD
+[0.3.9-rc.1]: https://github.com/landxcape/amberfly/compare/v0.3.8...v0.3.9-rc.1
+[0.3.8]: https://github.com/landxcape/amberfly/compare/v0.3.7...v0.3.8
+[0.3.7]: https://github.com/landxcape/amberfly/compare/v0.3.6...v0.3.7
+[0.3.6]: https://github.com/landxcape/amberfly/compare/v0.3.5...v0.3.6
+[0.3.5]: https://github.com/landxcape/amberfly/compare/v0.3.4...v0.3.5
+[0.3.4]: https://github.com/landxcape/amberfly/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/landxcape/amberfly/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/landxcape/amberfly/releases/tag/v0.3.2

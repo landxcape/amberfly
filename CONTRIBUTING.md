@@ -67,7 +67,7 @@ This repository follows [Conventional Commits v1.0.0](https://www.conventionalco
 
 ### Common Scopes
 
-`records`, `analysis`, `accounts`, `editor`, `sync`, `import`, `settings`, `theme`, `android`, `ci`, `docs`
+`records`, `analysis`, `accounts`, `categories`, `editor`, `sync`, `import`, `backup`, `more`, `settings`, `theme`, `android`, `ci`, `docs`
 
 ### Examples
 

@@ -1,6 +1,6 @@
 # CSV Import Configuration
 
-Amberfly supports configuring CSV imports through either the **Guided** form or **Edit JSON** inside **Backup & Import → CSV Importer Config**. Both modes edit the same configuration object.
+Amberfly supports configuring CSV imports through either the **Guided** form or **Edit JSON** inside **More → Backup & CSV → CSV Importer Config**. Both modes edit the same configuration object.
 
 You can also tap **Copy template** in JSON mode to copy a full example containing every supported key.
 
@@ -90,3 +90,4 @@ You can also tap **Copy template** in JSON mode to copy a full example containin
 
 - When editing, importing `.json`, or switching from **Edit JSON** to **Guided**, Amberfly validates strictly: unknown keys, unsupported `date_format`, and invalid transaction types are rejected without losing your previous config.
 - Existing saved configs continue to load leniently on app startup so upgrades never wipe stored settings.
+- Imported rows follow Firefly III validation parity: zero or oversized amounts (`>= 10019092020`), pre-1970 dates, unknown explicit currencies, invalid transfer pairs, and non-asset reconciliations are skipped with warnings; description, notes, names, and tags are clamped to server limits; per-row multi-currency decimal places and symbols are preserved.

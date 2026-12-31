@@ -29,3 +29,4 @@ You can expect an initial acknowledgment within 7 days and a follow-up once the 
 - Leave **Allow insecure HTTP** disabled except on trusted private networks.
 - Amberfly stores your server URL and Personal Access Token using `flutter_secure_storage` (Android Keystore) and sends no data to third-party servers.
 - Release signing keys (`*.jks`, `*.keystore`, `android/key.properties`) are strictly excluded from version control and injected only via GitHub Actions Secrets during tagged releases.
+- Release artifacts can be verified against the included `SHA256SUMS.txt` and GitHub SLSA build provenance (`gh attestation verify <apk> --repo landxcape/amberfly`).
