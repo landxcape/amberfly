@@ -14,7 +14,10 @@ void main() async {
       return child;
     },
   );
-  await RefractGlass.preload();
+  await Future.wait<void>([
+    RefractGlass.preload(),
+    GrainSurface.preload(),
+  ]);
 
   runApp(app);
 }

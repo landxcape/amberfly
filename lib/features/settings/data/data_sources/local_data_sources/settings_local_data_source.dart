@@ -65,8 +65,8 @@ class SettingsLocalDataSourceImpl implements SettingsLocalDataSource {
         .getSingle();
     final failedSyncCount = failedRow.read(failedCountExp) ?? 0;
 
-    final themeRaw = map[StorageKeys.themeMode]?.toLowerCase() ?? 'system';
-    final themeMode = _validThemeModes.contains(themeRaw) ? themeRaw : 'system';
+    final themeRaw = map[StorageKeys.themeMode]?.toLowerCase() ?? 'dark';
+    final themeMode = _validThemeModes.contains(themeRaw) ? themeRaw : 'dark';
     final customPaletteJson = _nonEmptyOrNull(map[StorageKeys.customPaletteJson]);
     final hasValidCustomPalette =
         CustomPaletteSpec.tryDecode(customPaletteJson) != null;

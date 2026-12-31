@@ -102,24 +102,25 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     Emitter<SettingsState> emit,
   ) async {
     final current = state;
-    if (current is! SettingsLoaded) return;
+    if (current is! SettingsLoaded || current.settings.themeMode == event.mode) {
+      return;
+    }
 
-    emit(current.copyWith(isSaving: true, feedbackKey: null, errorMessage: null));
+    emit(
+      current.copyWith(
+        settings: current.settings.copyWith(themeMode: event.mode),
+        feedbackKey: null,
+        errorMessage: null,
+      ),
+    );
     final result = await _updateThemeModeUseCase(event.mode);
     result.fold(
       (error) => emit(
         current.copyWith(
-          isSaving: false,
           errorMessage: error.displayMessage,
         ),
       ),
-      (_) => emit(
-        current.copyWith(
-          settings: current.settings.copyWith(themeMode: event.mode),
-          isSaving: false,
-          feedbackKey: 'settings.saved',
-        ),
-      ),
+      (_) {},
     );
   }
 
@@ -128,24 +129,26 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     Emitter<SettingsState> emit,
   ) async {
     final current = state;
-    if (current is! SettingsLoaded) return;
+    if (current is! SettingsLoaded ||
+        current.settings.themePreset == event.presetId) {
+      return;
+    }
 
-    emit(current.copyWith(isSaving: true, feedbackKey: null, errorMessage: null));
+    emit(
+      current.copyWith(
+        settings: current.settings.copyWith(themePreset: event.presetId),
+        feedbackKey: null,
+        errorMessage: null,
+      ),
+    );
     final result = await _updateThemePresetUseCase(event.presetId);
     result.fold(
       (error) => emit(
         current.copyWith(
-          isSaving: false,
           errorMessage: error.displayMessage,
         ),
       ),
-      (_) => emit(
-        current.copyWith(
-          settings: current.settings.copyWith(themePreset: event.presetId),
-          isSaving: false,
-          feedbackKey: 'settings.saved',
-        ),
-      ),
+      (_) {},
     );
   }
 

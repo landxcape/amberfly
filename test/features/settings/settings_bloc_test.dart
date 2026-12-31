@@ -135,7 +135,7 @@ void main() {
   );
 
   blocTest<SettingsBloc, SettingsState>(
-    'updates themeMode on SettingsThemeModeChanged success',
+    'optimistically updates themeMode without saving flash or snackbar',
     build: () {
       when(() => updateThemeMode('dark')).thenAnswer((_) async => const Right(null));
       return buildBloc();
@@ -143,17 +143,38 @@ void main() {
     seed: () => const SettingsState.loaded(baseSettings),
     act: (bloc) => bloc.add(const SettingsEvent.themeModeChanged('dark')),
     expect: () => <SettingsState>[
-      const SettingsState.loaded(baseSettings, isSaving: true),
-      SettingsState.loaded(
-        baseSettings.copyWith(themeMode: 'dark'),
-        feedbackKey: 'settings.saved',
-      ),
+      SettingsState.loaded(baseSettings.copyWith(themeMode: 'dark')),
     ],
     verify: (_) => verify(() => updateThemeMode('dark')).called(1),
   );
 
   blocTest<SettingsBloc, SettingsState>(
-    'updates themePreset on SettingsThemePresetChanged success',
+    'reverts themeMode when persistence fails',
+    build: () {
+      when(() => updateThemeMode('dark')).thenAnswer(
+        (_) async => const Left(AppError.storage('Disk full')),
+      );
+      return buildBloc();
+    },
+    seed: () => const SettingsState.loaded(baseSettings),
+    act: (bloc) => bloc.add(const SettingsEvent.themeModeChanged('dark')),
+    expect: () => <SettingsState>[
+      SettingsState.loaded(baseSettings.copyWith(themeMode: 'dark')),
+      const SettingsState.loaded(baseSettings, errorMessage: 'Disk full'),
+    ],
+  );
+
+  blocTest<SettingsBloc, SettingsState>(
+    'ignores redundant themeMode selection',
+    build: buildBloc,
+    seed: () => const SettingsState.loaded(baseSettings),
+    act: (bloc) => bloc.add(const SettingsEvent.themeModeChanged('system')),
+    expect: () => const <SettingsState>[],
+    verify: (_) => verifyNever(() => updateThemeMode(any())),
+  );
+
+  blocTest<SettingsBloc, SettingsState>(
+    'optimistically updates themePreset without saving flash or snackbar',
     build: () {
       when(() => updateThemePreset('sea_glass')).thenAnswer((_) async => const Right(null));
       return buildBloc();
@@ -161,13 +182,34 @@ void main() {
     seed: () => const SettingsState.loaded(baseSettings),
     act: (bloc) => bloc.add(const SettingsEvent.themePresetChanged('sea_glass')),
     expect: () => <SettingsState>[
-      const SettingsState.loaded(baseSettings, isSaving: true),
-      SettingsState.loaded(
-        baseSettings.copyWith(themePreset: 'sea_glass'),
-        feedbackKey: 'settings.saved',
-      ),
+      SettingsState.loaded(baseSettings.copyWith(themePreset: 'sea_glass')),
     ],
     verify: (_) => verify(() => updateThemePreset('sea_glass')).called(1),
+  );
+
+  blocTest<SettingsBloc, SettingsState>(
+    'reverts themePreset when persistence fails',
+    build: () {
+      when(() => updateThemePreset('sea_glass')).thenAnswer(
+        (_) async => const Left(AppError.storage('Write failed')),
+      );
+      return buildBloc();
+    },
+    seed: () => const SettingsState.loaded(baseSettings),
+    act: (bloc) => bloc.add(const SettingsEvent.themePresetChanged('sea_glass')),
+    expect: () => <SettingsState>[
+      SettingsState.loaded(baseSettings.copyWith(themePreset: 'sea_glass')),
+      const SettingsState.loaded(baseSettings, errorMessage: 'Write failed'),
+    ],
+  );
+
+  blocTest<SettingsBloc, SettingsState>(
+    'ignores redundant themePreset selection',
+    build: buildBloc,
+    seed: () => const SettingsState.loaded(baseSettings),
+    act: (bloc) => bloc.add(const SettingsEvent.themePresetChanged('nordic')),
+    expect: () => const <SettingsState>[],
+    verify: (_) => verifyNever(() => updateThemePreset(any())),
   );
 
   blocTest<SettingsBloc, SettingsState>(

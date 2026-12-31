@@ -8,6 +8,11 @@ import 'package:material_ui/material_ui.dart';
 class AppTheme {
   const AppTheme._();
 
+  static ({String presetId, CustomPaletteSpec? customPalette, ThemeData theme})?
+      _lightCache;
+  static ({String presetId, CustomPaletteSpec? customPalette, ThemeData theme})?
+      _darkCache;
+
   static ThemeData get light => lightFor(AppColors.defaultPresetId);
   static ThemeData get dark => darkFor(AppColors.defaultPresetId);
 
@@ -15,19 +20,44 @@ class AppTheme {
     String presetId, {
     CustomPaletteSpec? customPalette,
   }) =>
-      _build(
-        Brightness.light,
-        AppColors.presetById(presetId, customPalette: customPalette),
-      );
+      _cached(Brightness.light, presetId, customPalette);
 
   static ThemeData darkFor(
     String presetId, {
     CustomPaletteSpec? customPalette,
   }) =>
-      _build(
-        Brightness.dark,
-        AppColors.presetById(presetId, customPalette: customPalette),
-      );
+      _cached(Brightness.dark, presetId, customPalette);
+
+  static ThemeData _cached(
+    Brightness brightness,
+    String presetId,
+    CustomPaletteSpec? customPalette,
+  ) {
+    final normalizedPreset = presetId.trim().toLowerCase();
+    final effectiveCustom =
+        normalizedPreset == AppColors.customPresetId ? customPalette : null;
+    final slot = brightness == Brightness.dark ? _darkCache : _lightCache;
+    if (slot != null &&
+        slot.presetId == normalizedPreset &&
+        slot.customPalette == effectiveCustom) {
+      return slot.theme;
+    }
+    final built = _build(
+      brightness,
+      AppColors.presetById(normalizedPreset, customPalette: effectiveCustom),
+    );
+    final entry = (
+      presetId: normalizedPreset,
+      customPalette: effectiveCustom,
+      theme: built,
+    );
+    if (brightness == Brightness.dark) {
+      _darkCache = entry;
+    } else {
+      _lightCache = entry;
+    }
+    return built;
+  }
 
   static ThemeData _build(Brightness brightness, ThemePreset preset) {
     final isDark = brightness == Brightness.dark;
