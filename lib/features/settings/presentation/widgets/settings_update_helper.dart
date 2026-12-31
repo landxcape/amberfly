@@ -1,5 +1,4 @@
 import 'package:amberfly/core/constants/app_constants.dart';
-import 'package:amberfly/core/theme/app_colors.dart';
 import 'package:amberfly/core/theme/app_spacing.dart';
 import 'package:amberfly/features/settings/presentation/bloc/settings_bloc.dart';
 import 'package:amberfly/shared/widgets/floating_grain_sheet.dart';
@@ -60,50 +59,50 @@ class SettingsUpdateHelper {
       return;
     }
 
-    await showModalBottomSheet<void>(
+    await showFloatingGrainSheet<void>(
       context: context,
-      useRootNavigator: true,
-      backgroundColor: AppColors.transparent,
-      isScrollControlled: true,
       builder: (sheetContext) => FloatingGrainSheet(
+        maxHeightFactor: 0.78,
         padding: const EdgeInsets.only(bottom: AppSpacing.s12),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.s24,
-                AppSpacing.s12,
-                AppSpacing.s24,
-                AppSpacing.s8,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.s24,
+                  AppSpacing.s12,
+                  AppSpacing.s24,
+                  AppSpacing.s8,
+                ),
+                child: Text(
+                  'settings.check_updates_label'.tr(),
+                  style: Theme.of(sheetContext).textTheme.titleMedium,
+                ),
               ),
-              child: Text(
-                'settings.check_updates_label'.tr(),
-                style: Theme.of(sheetContext).textTheme.titleMedium,
+              ListTile(
+                leading: const Icon(Icons.shop_outlined),
+                title: Text('settings.update_source_play'.tr()),
+                subtitle: Text('settings.update_source_play_subtitle'.tr()),
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  _checkPlayStoreUpdate(context);
+                },
               ),
-            ),
-            ListTile(
-              leading: const Icon(Icons.shop_outlined),
-              title: Text('settings.update_source_play'.tr()),
-              subtitle: Text('settings.update_source_play_subtitle'.tr()),
-              onTap: () {
-                Navigator.of(sheetContext).pop();
-                _checkPlayStoreUpdate(context);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.code_rounded),
-              title: Text('settings.update_source_github'.tr()),
-              subtitle: Text('settings.update_source_github_subtitle'.tr()),
-              onTap: () {
-                Navigator.of(sheetContext).pop();
-                context
-                    .read<SettingsBloc>()
-                    .add(const SettingsEvent.checkForUpdateRequested());
-              },
-            ),
-          ],
+              ListTile(
+                leading: const Icon(Icons.code_rounded),
+                title: Text('settings.update_source_github'.tr()),
+                subtitle: Text('settings.update_source_github_subtitle'.tr()),
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  context
+                      .read<SettingsBloc>()
+                      .add(const SettingsEvent.checkForUpdateRequested());
+                },
+              ),
+            ],
+          ),
         ),
       ),
     );

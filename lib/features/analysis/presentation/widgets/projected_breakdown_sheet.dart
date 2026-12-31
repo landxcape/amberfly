@@ -31,11 +31,8 @@ class ProjectedBreakdownSheet extends StatelessWidget {
     required int decimalPlaces,
     required bool obscured,
   }) {
-    return showModalBottomSheet<void>(
+    return showFloatingGrainSheet<void>(
       context: context,
-      useRootNavigator: true,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
       builder: (_) => ProjectedBreakdownSheet(
         projection: projection,
         currencyCode: currencyCode,
@@ -60,16 +57,18 @@ class ProjectedBreakdownSheet extends StatelessWidget {
     final palette = AmberflyThemeExtension.of(context);
     final textTheme = Theme.of(context).textTheme;
     return FloatingGrainSheet(
+      maxHeightFactor: 0.82,
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.screenHorizontal,
         AppSpacing.s0,
         AppSpacing.screenHorizontal,
         AppSpacing.s24,
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
           const SizedBox(height: AppSpacing.s16),
           Text(
             'analysis.projection_sheet_title'.tr(),
@@ -142,6 +141,7 @@ class ProjectedBreakdownSheet extends StatelessWidget {
             ),
           ],
         ),
+      ),
     );
   }
 }

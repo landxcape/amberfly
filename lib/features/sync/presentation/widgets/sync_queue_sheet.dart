@@ -1,5 +1,4 @@
 import 'package:amberfly/core/error/app_error.dart';
-import 'package:amberfly/core/theme/app_colors.dart';
 import 'package:amberfly/core/theme/app_spacing.dart';
 import 'package:amberfly/features/sync/presentation/bloc/sync_bloc.dart';
 import 'package:amberfly/features/sync/presentation/widgets/sync_queue_content.dart';
@@ -19,11 +18,8 @@ class SyncQueueSheet extends StatelessWidget {
     final resolvedBloc = bloc ?? context.read<SyncBloc>();
     resolvedBloc.add(const SyncEvent.refreshRequested());
 
-    return showModalBottomSheet<void>(
+    return showFloatingGrainSheet<void>(
       context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
-      backgroundColor: AppColors.transparent,
       builder: (_) => BlocProvider<SyncBloc>.value(
         value: resolvedBloc,
         child: const SyncQueueSheet(),
@@ -80,7 +76,7 @@ class SyncQueueSheet extends StatelessWidget {
                         lastResult: lastResult,
                         actionError: actionError,
                         bottomPadding: AppSpacing.s24,
-                        shrinkWrap: true,
+                        shrinkWrap: false,
                         onSyncNow: () => context.read<SyncBloc>().add(const SyncEvent.syncRequested()),
                         onFullSync: () => context.read<SyncBloc>().add(const SyncEvent.fullSyncRequested()),
                         onRetryItem: (id) => context.read<SyncBloc>().add(SyncEvent.retryItemRequested(id)),

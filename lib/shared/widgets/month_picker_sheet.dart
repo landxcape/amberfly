@@ -1,5 +1,4 @@
 import 'package:amberfly/core/theme/amberfly_theme_extension.dart';
-import 'package:amberfly/core/theme/app_colors.dart';
 import 'package:amberfly/core/theme/app_radius.dart';
 import 'package:amberfly/core/theme/app_spacing.dart';
 import 'package:amberfly/shared/widgets/floating_grain_sheet.dart';
@@ -30,11 +29,8 @@ class MonthPickerSheet extends StatefulWidget {
     int? maxYear,
     bool yearOnly = false,
   }) {
-    return showModalBottomSheet<DateTime>(
+    return showFloatingGrainSheet<DateTime>(
       context: context,
-      useRootNavigator: true,
-      backgroundColor: AppColors.transparent,
-      isScrollControlled: true,
       builder: (_) => MonthPickerSheet(
         initialDate: initialDate,
         minYear: minYear,
@@ -72,15 +68,17 @@ class _MonthPickerSheetState extends State<MonthPickerSheet> {
     final textTheme = Theme.of(context).textTheme;
 
     return FloatingGrainSheet(
+      maxHeightFactor: 0.72,
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.screenHorizontal,
         AppSpacing.s0,
         AppSpacing.screenHorizontal,
         AppSpacing.s24,
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
           const SizedBox(height: AppSpacing.s12),
           ValueListenableBuilder<int>(
               valueListenable: _year,
@@ -298,6 +296,7 @@ class _MonthPickerSheetState extends State<MonthPickerSheet> {
             ),
           ],
         ),
+      ),
     );
   }
 }

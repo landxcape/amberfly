@@ -51,8 +51,90 @@ class SyncQueueContent extends StatelessWidget {
     final palette = AmberflyThemeExtension.of(context);
     final textTheme = Theme.of(context).textTheme;
 
+    final summaryHeader = _SummaryHeader(
+      status: status,
+      lastResult: lastResult,
+      actionError: actionError,
+      onSyncNow: onSyncNow,
+      onFullSync: onFullSync,
+    );
+    final emptyView = Padding(
+      padding: EdgeInsets.only(bottom: bottomPadding),
+      child: EmptyStateView(
+        icon: Icons.cloud_done_rounded,
+        title: 'sync.empty_title'.tr(),
+        message: 'sync.empty_message'.tr(),
+      ),
+    );
+    final diagnosticsHeader = Text(
+      'sync.diagnostics'.tr(),
+      style: textTheme.labelMedium?.copyWith(
+        color: palette.textSecondary,
+      ),
+    );
+    Widget separatorBuilder(BuildContext _, int _) => Divider(
+          color: palette.border.withValues(alpha: 0.45),
+          height: AppSpacing.s24,
+          thickness: AppSpacing.hairlineBorder,
+        );
+    Widget itemBuilder(BuildContext context, int index) {
+      final item = items[index];
+      return _SyncQueueItemRow(
+        item: item,
+        isSyncing: status.isSyncing,
+        onRetry: () => onRetryItem(item.id),
+        onDiscard: () => _confirmDiscard(context, item.id),
+        onAcceptServer: onAcceptServer != null
+            ? () => onAcceptServer!(item.id)
+            : null,
+      );
+    }
+
+    if (!shrinkWrap) {
+      return CustomScrollView(
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.screenHorizontal,
+              AppSpacing.s12,
+              AppSpacing.screenHorizontal,
+              AppSpacing.s12,
+            ),
+            sliver: SliverToBoxAdapter(child: summaryHeader),
+          ),
+          if (items.isEmpty)
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: emptyView,
+            )
+          else ...[
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.screenHorizontal,
+                vertical: AppSpacing.s4,
+              ),
+              sliver: SliverToBoxAdapter(child: diagnosticsHeader),
+            ),
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(
+                AppSpacing.screenHorizontal,
+                AppSpacing.s8,
+                AppSpacing.screenHorizontal,
+                bottomPadding,
+              ),
+              sliver: SliverList.separated(
+                itemCount: items.length,
+                separatorBuilder: separatorBuilder,
+                itemBuilder: itemBuilder,
+              ),
+            ),
+          ],
+        ],
+      );
+    }
+
     return Column(
-      mainAxisSize: shrinkWrap ? MainAxisSize.min : MainAxisSize.max,
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
@@ -62,25 +144,12 @@ class SyncQueueContent extends StatelessWidget {
             AppSpacing.screenHorizontal,
             AppSpacing.s12,
           ),
-          child: _SummaryHeader(
-            status: status,
-            lastResult: lastResult,
-            actionError: actionError,
-            onSyncNow: onSyncNow,
-            onFullSync: onFullSync,
-          ),
+          child: summaryHeader,
         ),
         if (items.isEmpty)
           Flexible(
-            fit: shrinkWrap ? FlexFit.loose : FlexFit.tight,
-            child: Padding(
-              padding: EdgeInsets.only(bottom: bottomPadding),
-              child: EmptyStateView(
-                icon: Icons.cloud_done_rounded,
-                title: 'sync.empty_title'.tr(),
-                message: 'sync.empty_message'.tr(),
-              ),
-            ),
+            fit: FlexFit.loose,
+            child: emptyView,
           )
         else ...[
           Padding(
@@ -88,18 +157,13 @@ class SyncQueueContent extends StatelessWidget {
               horizontal: AppSpacing.screenHorizontal,
               vertical: AppSpacing.s4,
             ),
-            child: Text(
-              'sync.diagnostics'.tr(),
-              style: textTheme.labelMedium?.copyWith(
-                color: palette.textSecondary,
-              ),
-            ),
+            child: diagnosticsHeader,
           ),
           Flexible(
-            fit: shrinkWrap ? FlexFit.loose : FlexFit.tight,
+            fit: FlexFit.loose,
             child: ListView.separated(
-              shrinkWrap: shrinkWrap,
-              physics: shrinkWrap ? const NeverScrollableScrollPhysics() : null,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
               padding: EdgeInsets.fromLTRB(
                 AppSpacing.screenHorizontal,
                 AppSpacing.s8,
@@ -107,23 +171,8 @@ class SyncQueueContent extends StatelessWidget {
                 bottomPadding,
               ),
               itemCount: items.length,
-              separatorBuilder: (_, _) => Divider(
-                color: palette.border.withValues(alpha: 0.45),
-                height: AppSpacing.s24,
-                thickness: AppSpacing.hairlineBorder,
-              ),
-              itemBuilder: (context, index) {
-                final item = items[index];
-                return _SyncQueueItemRow(
-                  item: item,
-                  isSyncing: status.isSyncing,
-                  onRetry: () => onRetryItem(item.id),
-                  onDiscard: () => _confirmDiscard(context, item.id),
-                  onAcceptServer: onAcceptServer != null
-                      ? () => onAcceptServer!(item.id)
-                      : null,
-                );
-              },
+              separatorBuilder: separatorBuilder,
+              itemBuilder: itemBuilder,
             ),
           ),
         ],
@@ -469,28 +518,34 @@ class _SyncQueueItemRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: AppSpacing.s8),
-              DecoratedBox(
-                decoration: ShapeDecoration(
-                  color: palette.raisedSurface,
-                  shape: const RoundedSuperellipseBorder(
-                    borderRadius: AppRadius.brStadium,
+              Flexible(
+                child: DecoratedBox(
+                  decoration: ShapeDecoration(
+                    color: palette.raisedSurface,
+                    shape: const RoundedSuperellipseBorder(
+                      borderRadius: AppRadius.brStadium,
+                    ),
                   ),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.s12,
-                    vertical: AppSpacing.s4,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(statusIcon, size: AppSpacing.iconXs, color: statusColor),
-                      const SizedBox(width: AppSpacing.s4),
-                      Text(
-                        statusLabel,
-                        style: textTheme.labelSmall?.copyWith(color: statusColor),
-                      ),
-                    ],
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.s12,
+                      vertical: AppSpacing.s4,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(statusIcon, size: AppSpacing.iconXs, color: statusColor),
+                        const SizedBox(width: AppSpacing.s4),
+                        Flexible(
+                          child: Text(
+                            statusLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: textTheme.labelSmall?.copyWith(color: statusColor),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),

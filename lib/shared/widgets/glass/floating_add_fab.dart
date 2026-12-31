@@ -1,4 +1,5 @@
 import 'package:amberfly/core/theme/amberfly_theme_extension.dart';
+import 'package:amberfly/core/theme/app_colors.dart';
 import 'package:amberfly/core/theme/app_motion.dart';
 import 'package:amberfly/core/theme/app_spacing.dart';
 import 'package:refract_glass/refract_glass.dart';
@@ -63,7 +64,7 @@ class _FloatingAddFabState extends State<FloatingAddFab> {
               tintColor: palette.accent,
               specularColor: Color.lerp(
                 palette.accent,
-                Colors.white,
+                AppColors.glassSpecularLight,
                 isDark ? 0.35 : 0.55,
               )!,
               baseOpacity: isDark ? 0.68 : 0.76,

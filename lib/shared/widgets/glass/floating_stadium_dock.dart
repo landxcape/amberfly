@@ -1,4 +1,5 @@
 import 'package:amberfly/core/theme/amberfly_theme_extension.dart';
+import 'package:amberfly/core/theme/app_colors.dart';
 import 'package:amberfly/core/theme/app_motion.dart';
 import 'package:amberfly/core/theme/app_spacing.dart';
 import 'package:refract_glass/refract_glass.dart';
@@ -66,7 +67,7 @@ class FloatingStadiumDock extends StatelessWidget {
           end: Alignment.bottomCenter,
           stops: const [0.0, 0.28, 1.0],
           colors: [
-            Color.lerp(pillBase, Colors.white, isDark ? 0.16 : 0.45)!
+            Color.lerp(pillBase, AppColors.glassSpecularLight, isDark ? 0.16 : 0.45)!
                 .withValues(alpha: isDark ? 0.62 : 0.88),
             pillBase.withValues(alpha: isDark ? 0.46 : 0.72),
             pillBase.withValues(alpha: isDark ? 0.28 : 0.50),

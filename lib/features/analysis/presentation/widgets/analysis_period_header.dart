@@ -51,11 +51,8 @@ class AnalysisPeriodHeader extends StatelessWidget {
 
   Future<void> _openModePicker(BuildContext context) async {
     HapticFeedback.selectionClick();
-    final picked = await showModalBottomSheet<PeriodMode>(
+    final picked = await showFloatingGrainSheet<PeriodMode>(
       context: context,
-      useRootNavigator: true,
-      backgroundColor: AppColors.transparent,
-      isScrollControlled: true,
       builder: (_) => _PeriodModeSheet(
         modes: modes,
         selectedMode: range.mode,
@@ -173,33 +170,36 @@ class _PeriodModeSheet extends StatelessWidget {
     final dividerColor = palette.border.withValues(alpha: 0.45);
 
     return FloatingGrainSheet(
+      maxHeightFactor: 0.72,
       padding: const EdgeInsets.only(bottom: AppSpacing.s12),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const SizedBox(height: AppSpacing.s8),
-          for (var i = 0; i < modes.length; i++) ...[
-            if (i > 0)
-              Divider(
-                color: dividerColor,
-                height: AppSpacing.hairlineBorder,
-                thickness: AppSpacing.hairlineBorder,
-                indent: AppSpacing.screenHorizontal,
-                endIndent: AppSpacing.screenHorizontal,
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SizedBox(height: AppSpacing.s8),
+            for (var i = 0; i < modes.length; i++) ...[
+              if (i > 0)
+                Divider(
+                  color: dividerColor,
+                  height: AppSpacing.hairlineBorder,
+                  thickness: AppSpacing.hairlineBorder,
+                  indent: AppSpacing.screenHorizontal,
+                  endIndent: AppSpacing.screenHorizontal,
+                ),
+              _PeriodModeRow(
+                label: AnalysisPeriodHeader._modeLabel(modes[i]),
+                selected: modes[i] == selectedMode,
+                palette: palette,
+                textTheme: textTheme,
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  Navigator.of(context).pop(modes[i]);
+                },
               ),
-            _PeriodModeRow(
-              label: AnalysisPeriodHeader._modeLabel(modes[i]),
-              selected: modes[i] == selectedMode,
-              palette: palette,
-              textTheme: textTheme,
-              onTap: () {
-                HapticFeedback.selectionClick();
-                Navigator.of(context).pop(modes[i]);
-              },
-            ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

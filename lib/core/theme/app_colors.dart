@@ -281,6 +281,8 @@ class AppColors {
   static const Color errorDark = Color(0xFFF09E9B);
 
   static const Color transparent = Color(0x00000000);
+  static const Color glassSpecularLight = Color(0xFFFFFFFF);
+  static const Color glassShadowLight = Color(0x181A1918);
 
   /// WCAG 2.1 contrast ratio between two opaque colors.
   static double contrastRatio(Color a, Color b) {

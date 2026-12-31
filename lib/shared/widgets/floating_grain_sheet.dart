@@ -2,10 +2,29 @@ import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import 'package:amberfly/core/theme/amberfly_theme_extension.dart';
+import 'package:amberfly/core/theme/app_colors.dart';
 import 'package:amberfly/core/theme/app_radius.dart';
 import 'package:amberfly/core/theme/app_spacing.dart';
 import 'package:refract_glass/refract_glass.dart';
 import 'package:material_ui/material_ui.dart';
+
+Future<T?> showFloatingGrainSheet<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+  bool useRootNavigator = true,
+  bool isScrollControlled = true,
+  bool isDismissible = true,
+  bool enableDrag = true,
+}) =>
+    showModalBottomSheet<T>(
+      context: context,
+      useRootNavigator: useRootNavigator,
+      isScrollControlled: isScrollControlled,
+      isDismissible: isDismissible,
+      enableDrag: enableDrag,
+      backgroundColor: AppColors.transparent,
+      builder: builder,
+    );
 
 /// Shared floating modal sheet card rendered with lightweight [GrainSurface].
 ///
@@ -89,7 +108,7 @@ class FloatingGrainSheet extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.fromLTRB(
         AppSpacing.s16,
-        AppSpacing.s12,
+        mq.padding.top + AppSpacing.s12,
         AppSpacing.s16,
         AppSpacing.s16 + bottomOffset,
       ),

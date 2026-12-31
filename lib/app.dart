@@ -202,10 +202,10 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                                       AmberflyThemeExtension.of(context);
                                   final specular = isDark
                                       ? AppColors.textPrimaryDark
-                                      : Colors.white;
+                                      : AppColors.glassSpecularLight;
                                   const lightShadows = [
                                     BoxShadow(
-                                      color: Color(0x181A1918),
+                                      color: AppColors.glassShadowLight,
                                       blurRadius: 24,
                                       offset: Offset(0, 10),
                                     ),
