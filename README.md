@@ -25,6 +25,8 @@ Grab the latest signed APK from [GitHub Releases](https://github.com/landxcape/a
 
 For automatic updates without Google Play, add `https://github.com/landxcape/amberfly` in [Obtainium](https://github.com/ImranR98/Obtainium).
 
+> **Switching between GitHub APK and Google Play:** These builds use different signing keys, so Android cannot upgrade one over the other in place. Before uninstalling to switch, **export a JSON snapshot backup** (**Settings → Backup**) or confirm all offline changes are synced to your Firefly III server so you don't lose local data.
+
 > **Note:** Android-only for now. You'll need a running [Firefly III](https://www.firefly-iii.org/) instance (`v6.7.8+`) and a Personal Access Token.
 
 ## Features
