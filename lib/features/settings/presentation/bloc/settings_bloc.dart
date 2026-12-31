@@ -76,24 +76,26 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     Emitter<SettingsState> emit,
   ) async {
     final current = state;
-    if (current is! SettingsLoaded) return;
+    if (current is! SettingsLoaded ||
+        current.settings.hideBalances == event.hide) {
+      return;
+    }
 
-    emit(current.copyWith(isSaving: true, feedbackKey: null, errorMessage: null));
+    emit(
+      current.copyWith(
+        settings: current.settings.copyWith(hideBalances: event.hide),
+        feedbackKey: null,
+        errorMessage: null,
+      ),
+    );
     final result = await _updateHideBalancesUseCase(event.hide);
     result.fold(
       (error) => emit(
         current.copyWith(
-          isSaving: false,
           errorMessage: error.displayMessage,
         ),
       ),
-      (_) => emit(
-        current.copyWith(
-          settings: current.settings.copyWith(hideBalances: event.hide),
-          isSaving: false,
-          feedbackKey: 'settings.saved',
-        ),
-      ),
+      (_) {},
     );
   }
 

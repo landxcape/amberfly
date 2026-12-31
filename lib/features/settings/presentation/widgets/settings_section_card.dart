@@ -43,7 +43,10 @@ class SettingsSectionCard extends StatelessWidget {
                   height: AppSpacing.hairlineBorder,
                   thickness: AppSpacing.hairlineBorder,
                   color: dividerColor,
-                  indent: 52,
+                  indent: children[i - 1] is SettingsInfoRow ||
+                          children[i] is SettingsInfoRow
+                      ? AppSpacing.s0
+                      : AppSpacing.iconBadgeSize + AppSpacing.s12,
                 ),
               children[i],
             ],
@@ -69,6 +72,7 @@ class SettingsActionTile extends StatelessWidget {
     this.trailing,
     this.onTap,
     this.iconColor,
+    this.badgeColor,
     this.semanticLabel,
   });
 
@@ -78,6 +82,7 @@ class SettingsActionTile extends StatelessWidget {
   final Widget? trailing;
   final VoidCallback? onTap;
   final Color? iconColor;
+  final Color? badgeColor;
   final String? semanticLabel;
 
   @override
@@ -94,10 +99,10 @@ class SettingsActionTile extends StatelessWidget {
         child: Row(
           children: [
             Container(
-              width: 36,
-              height: 36,
+              width: AppSpacing.iconBadgeSize,
+              height: AppSpacing.iconBadgeSize,
               decoration: ShapeDecoration(
-                color: palette.raisedSurface,
+                color: badgeColor ?? palette.raisedSurface,
                 shape: const RoundedSuperellipseBorder(
                   borderRadius: AppRadius.br12,
                 ),
@@ -190,7 +195,7 @@ class SettingsInfoRow extends StatelessWidget {
               child: Text(
                 value,
                 textAlign: TextAlign.end,
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: textTheme.bodySmall?.copyWith(
                   color: palette.textPrimary,

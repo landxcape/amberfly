@@ -117,7 +117,7 @@ void main() {
   );
 
   blocTest<SettingsBloc, SettingsState>(
-    'updates hideBalances on SettingsHideBalancesToggled success',
+    'optimistically updates hideBalances without saving flash or snackbar',
     build: () {
       when(() => updateHideBalances(true)).thenAnswer((_) async => const Right(null));
       return buildBloc();
@@ -125,13 +125,34 @@ void main() {
     seed: () => const SettingsState.loaded(baseSettings),
     act: (bloc) => bloc.add(const SettingsEvent.hideBalancesToggled(true)),
     expect: () => <SettingsState>[
-      const SettingsState.loaded(baseSettings, isSaving: true),
-      SettingsState.loaded(
-        baseSettings.copyWith(hideBalances: true),
-        feedbackKey: 'settings.saved',
-      ),
+      SettingsState.loaded(baseSettings.copyWith(hideBalances: true)),
     ],
     verify: (_) => verify(() => updateHideBalances(true)).called(1),
+  );
+
+  blocTest<SettingsBloc, SettingsState>(
+    'reverts hideBalances when persistence fails',
+    build: () {
+      when(() => updateHideBalances(true)).thenAnswer(
+        (_) async => const Left(AppError.storage('Disk full')),
+      );
+      return buildBloc();
+    },
+    seed: () => const SettingsState.loaded(baseSettings),
+    act: (bloc) => bloc.add(const SettingsEvent.hideBalancesToggled(true)),
+    expect: () => <SettingsState>[
+      SettingsState.loaded(baseSettings.copyWith(hideBalances: true)),
+      const SettingsState.loaded(baseSettings, errorMessage: 'Disk full'),
+    ],
+  );
+
+  blocTest<SettingsBloc, SettingsState>(
+    'ignores redundant hideBalances toggle',
+    build: buildBloc,
+    seed: () => const SettingsState.loaded(baseSettings),
+    act: (bloc) => bloc.add(const SettingsEvent.hideBalancesToggled(false)),
+    expect: () => const <SettingsState>[],
+    verify: (_) => verifyNever(() => updateHideBalances(any())),
   );
 
   blocTest<SettingsBloc, SettingsState>(

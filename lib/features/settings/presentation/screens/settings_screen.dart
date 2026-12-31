@@ -163,7 +163,7 @@ class SettingsScreen extends StatelessWidget {
                       ),
                     ],
                   ),
-                  StatusBarFadeOverlay(topInset: topInset),
+                  if (topInset > 0) StatusBarFadeOverlay(topInset: topInset),
                 ],
               ),
             ),

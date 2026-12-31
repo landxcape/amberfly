@@ -12,6 +12,7 @@ import 'package:amberfly/features/sync/presentation/widgets/sync_status_presenta
 import 'package:amberfly/shared/widgets/layout/sliver_floating_chrome.dart';
 import 'package:refract_glass/refract_glass.dart';
 import 'package:amberfly/shared/widgets/states/state_views.dart';
+import 'package:amberfly/shared/widgets/sync_refresh_listener.dart';
 import 'package:amberfly/shared/widgets/sync_status_pill.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -40,203 +41,274 @@ class MoreScreen extends StatelessWidget {
     );
     final header = ScrollingPageHeader(title: 'nav.more_tab'.tr());
 
-    return Scaffold(
-      extendBody: true,
-      backgroundColor: palette.bg,
-      body: BlocConsumer<SettingsBloc, SettingsState>(
-        listenWhen: (previous, current) {
-          if (current is! SettingsLoaded) return false;
-          if (previous is! SettingsLoaded) {
-            return current.feedbackKey != null ||
-                current.errorMessage != null ||
-                (current.updateInfo?.hasUpdate ?? false);
-          }
-          return current.feedbackKey != previous.feedbackKey ||
-              current.errorMessage != previous.errorMessage ||
-              current.updateCheckSeq != previous.updateCheckSeq;
-        },
-        listener: (context, state) {
-          if (state is! SettingsLoaded) return;
-          final messenger = ScaffoldMessenger.of(context);
-          if (state.errorMessage != null) {
-            messenger
-              ..hideCurrentSnackBar()
-              ..showSnackBar(SnackBar(content: Text(state.errorMessage!)));
-            return;
-          }
-          final update = state.updateInfo;
-          if (update != null && update.hasUpdate) {
-            SettingsUpdateHelper.showUpdateAvailableDialog(
-              context,
-              currentVersion: update.currentVersion,
-              latestVersion: update.latestVersion,
-              releaseUrl: update.releaseUrl,
-            );
-            return;
-          }
-          if (state.feedbackKey != null) {
-            messenger
-              ..hideCurrentSnackBar()
-              ..showSnackBar(SnackBar(content: Text(state.feedbackKey!.tr())));
-          }
-        },
-        buildWhen: (previous, current) {
-          if (previous is SettingsLoaded && current is SettingsLoaded) {
-            return previous.settings != current.settings ||
-                previous.isSaving != current.isSaving ||
-                previous.isCheckingUpdate != current.isCheckingUpdate;
-          }
-          return previous != current;
-        },
-        builder: (context, state) => switch (state) {
-          SettingsInitial() || SettingsLoading() => SafeArea(
-              bottom: false,
-              child: Column(
-                children: [
-                  header,
-                  Expanded(
-                    child: DelayedLoadingView(
-                      semanticLabel: 'common.loading'.tr(),
-                    ),
+    return SyncRefreshListener(
+      onSynced: () =>
+          context.read<SettingsBloc>().add(const SettingsEvent.refreshed()),
+      child: Scaffold(
+        extendBody: true,
+        backgroundColor: palette.bg,
+        body: BlocConsumer<SettingsBloc, SettingsState>(
+          listenWhen: (previous, current) {
+            if (current is! SettingsLoaded) return false;
+            if (previous is! SettingsLoaded) {
+              return current.feedbackKey != null ||
+                  current.errorMessage != null ||
+                  (current.updateInfo?.hasUpdate ?? false);
+            }
+            return current.feedbackKey != previous.feedbackKey ||
+                current.errorMessage != previous.errorMessage ||
+                current.updateCheckSeq != previous.updateCheckSeq;
+          },
+          listener: (context, state) {
+            if (state is! SettingsLoaded) return;
+            final messenger = ScaffoldMessenger.of(context);
+            if (state.errorMessage != null) {
+              messenger
+                ..hideCurrentSnackBar()
+                ..showSnackBar(
+                  SnackBar(
+                    margin: dockClearedSnackBarMargin(context),
+                    content: Text(state.errorMessage!),
                   ),
-                ],
-              ),
-            ),
-          SettingsError(:final message) => SafeArea(
-              bottom: false,
-              child: Column(
-                children: [
-                  header,
-                  Expanded(
-                    child: ErrorStateView(
-                      title: 'common.error_title'.tr(),
-                      message: message,
-                      retryLabel: 'common.retry'.tr(),
-                      onRetry: () => context.read<SettingsBloc>().add(const SettingsEvent.started()),
-                    ),
+                );
+              return;
+            }
+            final update = state.updateInfo;
+            if (update != null && update.hasUpdate) {
+              SettingsUpdateHelper.showUpdateAvailableDialog(
+                context,
+                currentVersion: update.currentVersion,
+                latestVersion: update.latestVersion,
+                releaseUrl: update.releaseUrl,
+              );
+              return;
+            }
+            if (state.feedbackKey != null) {
+              messenger
+                ..hideCurrentSnackBar()
+                ..showSnackBar(
+                  SnackBar(
+                    margin: dockClearedSnackBarMargin(context),
+                    content: Text(state.feedbackKey!.tr()),
                   ),
-                ],
-              ),
-            ),
-          SettingsLoaded(:final settings, :final isSaving, :final isCheckingUpdate) =>
-            AmberflyRefreshHost(
-              topInset: topInset,
-              onRefresh: () async {
-                context.read<SettingsBloc>().add(const SettingsEvent.refreshed());
-                context.read<SyncBloc>().add(const SyncEvent.refreshRequested());
-              },
-              child: Stack(
-              children: [
-                CustomScrollView(
-                  physics: const BouncingScrollPhysics(
-                    parent: AlwaysScrollableScrollPhysics(),
-                  ),
-                  slivers: [
-                    if (topInset > 0) SliverTopInsetSpacer(topInset),
-                    SliverToBoxAdapter(child: header),
-                    SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(
-                        AppSpacing.screenHorizontal,
-                        AppSpacing.s12,
-                        AppSpacing.screenHorizontal,
-                        AppSpacing.floatingDockClearance,
-                      ),
-                      sliver: SliverToBoxAdapter(
-                        child: SettingsContent(
-                          settings: settings,
-                          isSaving: isSaving,
-                          isCheckingUpdate: isCheckingUpdate,
-                          includeNavigationSections: false,
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          padding: EdgeInsets.zero,
-                          leadingChildren: [
-                            _SyncCenterSection(
-                              onSyncNow: () =>
-                                  context.read<SyncBloc>().add(const SyncEvent.syncRequested()),
-                              onFullSync: () =>
-                                  context.read<SyncBloc>().add(const SyncEvent.fullSyncRequested()),
-                              onOpenQueue: () => context.push(RouteConstants.settingsSyncQueue),
-                              onOpenConnection: () =>
-                                  context.push(RouteConstants.settingsConnection),
-                            ),
-                            const SizedBox(height: AppSpacing.s24),
-                            SettingsSectionCard(
-                              title: 'more.backups_section'.tr(),
-                              children: [
-                                _MoreActionRow(
-                                  icon: Icons.download_outlined,
-                                  badgeColor: palette.accentContainer,
-                                  iconColor: palette.accentText,
-                                  title: 'more.backups_open'.tr(),
-                                  subtitle: 'more.last_backup'.tr(
-                                    namedArgs: {
-                                      'time': settings.lastBackupAt != null
-                                          ? DateFormat.yMMMd()
-                                              .add_jm()
-                                              .format(settings.lastBackupAt!.toLocal())
-                                          : 'more.never_backed_up'.tr(),
-                                    },
-                                  ),
-                                  onTap: () async {
-                                    await context.push(RouteConstants.settingsBackup);
-                                    if (context.mounted) {
-                                      context
-                                          .read<SettingsBloc>()
-                                          .add(const SettingsEvent.refreshed());
-                                    }
-                                  },
-                                ),
-                                _MoreActionRow(
-                                  icon: Icons.category_outlined,
-                                  badgeColor: categoriesBadgeBg,
-                                  iconColor: categoriesBadgeFg,
-                                  title: 'categories.title'.tr(),
-                                  onTap: () => context.push(RouteConstants.categories),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: AppSpacing.s24),
-                          ],
-                          onOpenConnection: () => context.push(RouteConstants.settingsConnection),
-                          onOpenSyncQueue: () => context.push(RouteConstants.settingsSyncQueue),
-                          onOpenBackup: () async {
-                            await context.push(RouteConstants.settingsBackup);
-                            if (context.mounted) {
-                              context.read<SettingsBloc>().add(const SettingsEvent.refreshed());
-                            }
-                          },
-                          onToggleHideBalances: (v) =>
-                              context.read<SettingsBloc>().add(SettingsEvent.hideBalancesToggled(v)),
-                          onThemeModeChanged: (mode) =>
-                              context.read<SettingsBloc>().add(SettingsEvent.themeModeChanged(mode)),
-                          onThemePresetChanged: (presetId) => context
-                              .read<SettingsBloc>()
-                              .add(SettingsEvent.themePresetChanged(presetId)),
-                          onOpenPalette: () async {
-                            await context.push(RouteConstants.settingsPalette);
-                            if (context.mounted) {
-                              context
-                                  .read<SettingsBloc>()
-                                  .add(const SettingsEvent.refreshed());
-                            }
-                          },
-                          onToggleInsecureHttp: (v) =>
-                              context.read<SettingsBloc>().add(SettingsEvent.insecureHttpToggled(v)),
-                          onCheckForUpdate: () =>
-                              SettingsUpdateHelper.handleCheckForUpdate(context),
-                          onRateOnPlayStore: () =>
-                              SettingsUpdateHelper.openPlayStore(context),
-                        ),
+                );
+            }
+          },
+          buildWhen: (previous, current) {
+            if (previous is SettingsLoaded && current is SettingsLoaded) {
+              return previous.settings != current.settings ||
+                  previous.isSaving != current.isSaving ||
+                  previous.isCheckingUpdate != current.isCheckingUpdate;
+            }
+            return previous != current;
+          },
+          builder: (context, state) => switch (state) {
+            SettingsInitial() || SettingsLoading() => SafeArea(
+                bottom: false,
+                child: Column(
+                  children: [
+                    header,
+                    Expanded(
+                      child: DelayedLoadingView(
+                        semanticLabel: 'common.loading'.tr(),
                       ),
                     ),
                   ],
                 ),
-                if (topInset > 0) StatusBarFadeOverlay(topInset: topInset),
-              ],
-            ),
-            ),
-        },
+              ),
+            SettingsError(:final message) => SafeArea(
+                bottom: false,
+                child: Column(
+                  children: [
+                    header,
+                    Expanded(
+                      child: ErrorStateView(
+                        title: 'common.error_title'.tr(),
+                        message: message,
+                        retryLabel: 'common.retry'.tr(),
+                        onRetry: () => context
+                            .read<SettingsBloc>()
+                            .add(const SettingsEvent.started()),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            SettingsLoaded(
+              :final settings,
+              :final isSaving,
+              :final isCheckingUpdate,
+            ) =>
+              AmberflyRefreshHost(
+                topInset: topInset,
+                onRefresh: () async {
+                  final settingsBloc = context.read<SettingsBloc>();
+                  final syncBloc = context.read<SyncBloc>();
+                  final settingsDone = settingsBloc.stream.first.timeout(
+                    const Duration(seconds: 5),
+                    onTimeout: () => settingsBloc.state,
+                  );
+                  final syncDone = syncBloc.stream
+                      .firstWhere((s) => s is! SyncLoaded || !s.status.isSyncing)
+                      .timeout(
+                        const Duration(seconds: 5),
+                        onTimeout: () => syncBloc.state,
+                      );
+                  settingsBloc.add(const SettingsEvent.refreshed());
+                  syncBloc.add(const SyncEvent.refreshRequested());
+                  await Future.wait([settingsDone, syncDone]);
+                },
+                child: Stack(
+                  children: [
+                    CustomScrollView(
+                      physics: const BouncingScrollPhysics(
+                        parent: AlwaysScrollableScrollPhysics(),
+                      ),
+                      slivers: [
+                        if (topInset > 0) SliverTopInsetSpacer(topInset),
+                        SliverToBoxAdapter(child: header),
+                        SliverPadding(
+                          padding: const EdgeInsets.fromLTRB(
+                            AppSpacing.screenHorizontal,
+                            AppSpacing.s12,
+                            AppSpacing.screenHorizontal,
+                            AppSpacing.floatingDockClearance,
+                          ),
+                          sliver: SliverToBoxAdapter(
+                            child: SettingsContent(
+                              settings: settings,
+                              isSaving: isSaving,
+                              isCheckingUpdate: isCheckingUpdate,
+                              includeNavigationSections: false,
+                              shrinkWrap: true,
+                              physics: const NeverScrollableScrollPhysics(),
+                              padding: EdgeInsets.zero,
+                              leadingChildren: [
+                                _SyncCenterSection(
+                                  onSyncNow: () => context
+                                      .read<SyncBloc>()
+                                      .add(const SyncEvent.syncRequested()),
+                                  onFullSync: () => context
+                                      .read<SyncBloc>()
+                                      .add(const SyncEvent.fullSyncRequested()),
+                                  onOpenQueue: () => context
+                                      .push(RouteConstants.settingsSyncQueue),
+                                ),
+                                const SizedBox(height: AppSpacing.s24),
+                                SettingsSectionCard(
+                                  title: 'more.manage_section'.tr(),
+                                  children: [
+                                    SettingsActionTile(
+                                      icon: Icons.category_outlined,
+                                      badgeColor: categoriesBadgeBg,
+                                      iconColor: categoriesBadgeFg,
+                                      title: 'categories.title'.tr(),
+                                      subtitle: 'more.categories_subtitle'.tr(),
+                                      trailing: Icon(
+                                        Icons.chevron_right_rounded,
+                                        size: AppSpacing.iconMd,
+                                        color: palette.textSecondary,
+                                      ),
+                                      onTap: () => context
+                                          .push(RouteConstants.categories),
+                                    ),
+                                    SettingsActionTile(
+                                      icon: Icons.download_outlined,
+                                      badgeColor: palette.accentContainer,
+                                      iconColor: palette.accentText,
+                                      title: 'more.backups_open'.tr(),
+                                      subtitle: 'more.last_backup'.tr(
+                                        namedArgs: {
+                                          'time': settings.lastBackupAt != null
+                                              ? DateFormat.yMMMd()
+                                                  .add_jm()
+                                                  .format(
+                                                    settings.lastBackupAt!
+                                                        .toLocal(),
+                                                  )
+                                              : 'more.never_backed_up'.tr(),
+                                        },
+                                      ),
+                                      trailing: Icon(
+                                        Icons.chevron_right_rounded,
+                                        size: AppSpacing.iconMd,
+                                        color: palette.textSecondary,
+                                      ),
+                                      onTap: () async {
+                                        await context.push(
+                                          RouteConstants.settingsBackup,
+                                        );
+                                        if (context.mounted) {
+                                          context.read<SettingsBloc>().add(
+                                                const SettingsEvent.refreshed(),
+                                              );
+                                        }
+                                      },
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: AppSpacing.s24),
+                              ],
+                              onOpenConnection: () async {
+                                await context
+                                    .push(RouteConstants.settingsConnection);
+                                if (context.mounted) {
+                                  context
+                                      .read<SettingsBloc>()
+                                      .add(const SettingsEvent.refreshed());
+                                }
+                              },
+                              onOpenSyncQueue: () => context
+                                  .push(RouteConstants.settingsSyncQueue),
+                              onOpenBackup: () async {
+                                await context
+                                    .push(RouteConstants.settingsBackup);
+                                if (context.mounted) {
+                                  context
+                                      .read<SettingsBloc>()
+                                      .add(const SettingsEvent.refreshed());
+                                }
+                              },
+                              onToggleHideBalances: (v) => context
+                                  .read<SettingsBloc>()
+                                  .add(SettingsEvent.hideBalancesToggled(v)),
+                              onThemeModeChanged: (mode) => context
+                                  .read<SettingsBloc>()
+                                  .add(SettingsEvent.themeModeChanged(mode)),
+                              onThemePresetChanged: (presetId) => context
+                                  .read<SettingsBloc>()
+                                  .add(
+                                    SettingsEvent.themePresetChanged(presetId),
+                                  ),
+                              onOpenPalette: () async {
+                                await context
+                                    .push(RouteConstants.settingsPalette);
+                                if (context.mounted) {
+                                  context
+                                      .read<SettingsBloc>()
+                                      .add(const SettingsEvent.refreshed());
+                                }
+                              },
+                              onToggleInsecureHttp: (v) => context
+                                  .read<SettingsBloc>()
+                                  .add(SettingsEvent.insecureHttpToggled(v)),
+                              onCheckForUpdate: () =>
+                                  SettingsUpdateHelper.handleCheckForUpdate(
+                                    context,
+                                  ),
+                              onRateOnPlayStore: () =>
+                                  SettingsUpdateHelper.openPlayStore(context),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (topInset > 0) StatusBarFadeOverlay(topInset: topInset),
+                  ],
+                ),
+              ),
+          },
+        ),
       ),
     );
   }
@@ -247,13 +319,11 @@ class _SyncCenterSection extends StatelessWidget {
     required this.onSyncNow,
     required this.onFullSync,
     required this.onOpenQueue,
-    required this.onOpenConnection,
   });
 
   final VoidCallback onSyncNow;
   final VoidCallback onFullSync;
   final VoidCallback onOpenQueue;
-  final VoidCallback onOpenConnection;
 
   @override
   Widget build(BuildContext context) {
@@ -332,8 +402,8 @@ class _SyncCenterSection extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Container(
-                        width: 36,
-                        height: 36,
+                        width: AppSpacing.iconBadgeSize,
+                        height: AppSpacing.iconBadgeSize,
                         decoration: ShapeDecoration(
                           color: (pres?.color ?? palette.accentText)
                               .withValues(alpha: 0.14),
@@ -397,42 +467,68 @@ class _SyncCenterSection extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: AppSpacing.s12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: FilledButton.icon(
-                          onPressed: status?.isSyncing == true ? null : onSyncNow,
-                          icon: const Icon(Icons.sync_rounded, size: AppSpacing.iconSm),
-                          label: Text(
-                            status?.isSyncing == true
-                                ? 'sync.pill_syncing'.tr()
-                                : 'sync.sync_all'.tr(),
-                          ),
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final queueCount = (status?.pendingCount ?? 0) +
+                          (status?.failedCount ?? 0);
+                      final queueLabel = queueCount > 0
+                          ? '${'sync.title'.tr()} ($queueCount)'
+                          : 'sync.title'.tr();
+                      final syncButton = FilledButton.icon(
+                        onPressed: status?.isSyncing == true ? null : onSyncNow,
+                        icon: const Icon(
+                          Icons.sync_rounded,
+                          size: AppSpacing.iconSm,
                         ),
-                      ),
-                      const SizedBox(width: AppSpacing.s8),
-                      OutlinedButton(
+                        label: Text(
+                          status?.isSyncing == true
+                              ? 'sync.pill_syncing'.tr()
+                              : 'sync.sync_all'.tr(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      );
+                      final queueButton = OutlinedButton(
                         onPressed: onOpenQueue,
-                        child: Text('sync.title'.tr()),
-                      ),
-                    ],
+                        child: Text(
+                          queueLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      );
+                      final stackButtons = constraints.maxWidth < 320 ||
+                          MediaQuery.textScalerOf(context).scale(1.0) >= 1.4;
+                      if (stackButtons) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            syncButton,
+                            const SizedBox(height: AppSpacing.s8),
+                            queueButton,
+                          ],
+                        );
+                      }
+                      return Row(
+                        children: [
+                          Expanded(child: syncButton),
+                          const SizedBox(width: AppSpacing.s8),
+                          queueButton,
+                        ],
+                      );
+                    },
                   ),
                   const SizedBox(height: AppSpacing.s4),
-                  Wrap(
-                    spacing: AppSpacing.s8,
-                    runSpacing: AppSpacing.s4,
-                    children: [
-                      TextButton.icon(
-                        onPressed: onOpenConnection,
-                        icon: const Icon(Icons.dns_outlined, size: AppSpacing.iconSm),
-                        label: Text('more.server_health'.tr()),
-                      ),
-                      TextButton.icon(
-                        onPressed: status?.isSyncing == true ? null : onFullSync,
-                        icon: const Icon(Icons.sync_lock_rounded, size: AppSpacing.iconSm),
-                        label: Text('sync.full_sync'.tr()),
-                      ),
-                    ],
+                  TextButton.icon(
+                    onPressed: status?.isSyncing == true ? null : onFullSync,
+                    icon: const Icon(
+                      Icons.sync_lock_rounded,
+                      size: AppSpacing.iconSm,
+                    ),
+                    label: Text(
+                      'sync.full_sync'.tr(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 ],
               ),
@@ -440,87 +536,6 @@ class _SyncCenterSection extends StatelessWidget {
           ],
         );
       },
-    );
-  }
-}
-
-class _MoreActionRow extends StatelessWidget {
-  const _MoreActionRow({
-    required this.icon,
-    required this.badgeColor,
-    required this.iconColor,
-    required this.title,
-    this.subtitle,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final Color badgeColor;
-  final Color iconColor;
-  final String title;
-  final String? subtitle;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = AmberflyThemeExtension.of(context);
-    final textTheme = Theme.of(context).textTheme;
-
-    return Semantics(
-      button: true,
-      child: InkWell(
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: AppSpacing.minTouchTarget),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: AppSpacing.s12),
-            child: Row(
-              children: [
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: ShapeDecoration(
-                    color: badgeColor,
-                    shape: const RoundedSuperellipseBorder(
-                      borderRadius: AppRadius.br12,
-                    ),
-                  ),
-                  child: Icon(
-                    icon,
-                    color: iconColor,
-                    size: AppSpacing.iconSm,
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.s12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(title, style: textTheme.bodyLarge),
-                      if (subtitle != null && subtitle!.isNotEmpty) ...[
-                        const SizedBox(height: AppSpacing.s2),
-                        Text(
-                          subtitle!,
-                          style: textTheme.bodySmall?.copyWith(
-                            color: palette.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.s8),
-                Icon(
-                  Icons.chevron_right_rounded,
-                  size: AppSpacing.iconMd,
-                  color: palette.textSecondary,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

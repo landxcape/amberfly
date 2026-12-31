@@ -2,6 +2,7 @@ import 'package:amberfly/core/constants/app_constants.dart';
 import 'package:amberfly/core/theme/app_spacing.dart';
 import 'package:amberfly/features/settings/presentation/bloc/settings_bloc.dart';
 import 'package:amberfly/shared/widgets/floating_grain_sheet.dart';
+import 'package:amberfly/shared/widgets/layout/sliver_floating_chrome.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -135,7 +136,10 @@ class SettingsUpdateHelper {
         messenger
           ..hideCurrentSnackBar()
           ..showSnackBar(
-            SnackBar(content: Text('settings.update_up_to_date'.tr())),
+            SnackBar(
+              margin: dockClearedSnackBarMargin(context),
+              content: Text('settings.update_up_to_date'.tr()),
+            ),
           );
         return;
       default:
