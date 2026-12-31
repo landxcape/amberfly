@@ -61,12 +61,8 @@ class _BackupScreenState extends State<BackupScreen> {
     _isPreviewSheetOpen = true;
     final bloc = context.read<BackupBloc>();
 
-    final confirmed = await showModalBottomSheet<bool>(
+    final confirmed = await showFloatingGrainSheet<bool>(
       context: context,
-      useRootNavigator: true,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      showDragHandle: false,
       builder: (sheetContext) => _CsvImportPreviewSheet(preview: preview),
     );
 
@@ -84,12 +80,8 @@ class _BackupScreenState extends State<BackupScreen> {
     CsvImportConfig? currentConfig,
   ) async {
     final bloc = context.read<BackupBloc>();
-    final updated = await showModalBottomSheet<CsvImportConfig>(
+    final updated = await showFloatingGrainSheet<CsvImportConfig>(
       context: context,
-      useRootNavigator: true,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      showDragHandle: false,
       builder: (sheetContext) => CsvConfigSheet(
         initialConfig: currentConfig ?? CsvImportConfig.standardFirefly(),
       ),
@@ -440,10 +432,13 @@ class _CsvImportPreviewSheet extends StatelessWidget {
                           CsvImportAction.unchanged => 'backup.import_tag_same'.tr(),
                         };
                         final typeLabel = switch (row.type) {
-                          TransactionTypes.deposit => 'Income',
-                          TransactionTypes.transfer => 'Transfer',
-                          TransactionTypes.reconciliation => 'Reconciliation',
-                          _ => 'Expense',
+                          TransactionTypes.deposit =>
+                            'backup.import_type_income'.tr(),
+                          TransactionTypes.transfer =>
+                            'backup.import_type_transfer'.tr(),
+                          TransactionTypes.reconciliation =>
+                            'backup.import_type_reconciliation'.tr(),
+                          _ => 'backup.import_type_expense'.tr(),
                         };
                         final amountColor = switch (row.type) {
                           TransactionTypes.deposit => palette.incomeText,

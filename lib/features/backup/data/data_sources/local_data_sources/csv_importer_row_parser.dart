@@ -17,8 +17,10 @@ const Set<String> _supportedCsvTypes = <String>{
   required String rawCsv,
   required CsvImportConfig activeConfig,
   required String currencyCode,
+  required String currencySymbol,
   required int currencyDecimalPlaces,
   required Map<String, int> currencyDecimalsByCode,
+  required Map<String, String> currencySymbolsByCode,
 }) {
   final cleaned = rawCsv.startsWith('\uFEFF') ? rawCsv.substring(1) : rawCsv;
   if (cleaned.trim().isEmpty) {
@@ -71,6 +73,16 @@ const Set<String> _supportedCsvTypes = <String>{
   var totalDataRows = 0;
   var skippedCount = 0;
 
+  final decimalsByUpper = <String, int>{
+    for (final entry in currencyDecimalsByCode.entries)
+      entry.key.toUpperCase(): entry.value,
+  };
+  final symbolsByUpper = <String, String>{
+    for (final entry in currencySymbolsByCode.entries)
+      entry.key.toUpperCase(): entry.value,
+  };
+  final primaryCurrencyUpper = currencyCode.toUpperCase();
+
   final cols = activeConfig.columns;
 
   for (var i = 1; i < decodedRows.length; i++) {
@@ -95,11 +107,13 @@ const Set<String> _supportedCsvTypes = <String>{
     final dateRaw = cell(cols.date);
     final amountRaw = cell(cols.amount);
     final rowCurrencyRaw = cell(cols.currencyCode);
+    final rowCurrencyUpper = rowCurrencyRaw.toUpperCase();
     final rowCurrencyCode =
-        rowCurrencyRaw.isEmpty ? currencyCode : rowCurrencyRaw;
-    final rowDecimals =
-        currencyDecimalsByCode[rowCurrencyCode.toUpperCase()] ??
-            currencyDecimalPlaces;
+        rowCurrencyRaw.isEmpty ? currencyCode : rowCurrencyUpper;
+    final lookupCode = rowCurrencyCode.toUpperCase();
+    final rowDecimals = decimalsByUpper[lookupCode] ?? currencyDecimalPlaces;
+    final rowSymbol = symbolsByUpper[lookupCode] ??
+        (lookupCode == primaryCurrencyUpper ? currencySymbol : rowCurrencyCode);
     final categoryCell = cell(cols.categoryName, fallbackHeader: 'category');
     final descriptionRaw = cell(cols.description);
     final notesRaw = cell(cols.notes);
@@ -120,6 +134,9 @@ const Set<String> _supportedCsvTypes = <String>{
           date: DateTime.utc(1970),
           type: TransactionTypes.withdrawal,
           amountMinor: 0,
+          currencyCode: rowCurrencyCode,
+          currencySymbol: rowSymbol,
+          currencyDecimalPlaces: rowDecimals,
           description: descriptionRaw.isNotEmpty ? descriptionRaw : dateRaw,
           warning: msg,
         ),
@@ -127,6 +144,51 @@ const Set<String> _supportedCsvTypes = <String>{
       continue;
     }
     final dt = parsedDate.utc;
+
+    if (dt.year < FireflyTextUtils.minYear) {
+      skippedCount++;
+      final msg =
+          'Row $rowNumber: date year ${dt.year} is before ${FireflyTextUtils.minYear}.';
+      warnings.add(msg);
+      plannedRows.add(
+        _skippedCsvRow(
+          rowNumber: rowNumber,
+          date: dt,
+          type: TransactionTypes.withdrawal,
+          amountMinor: 0,
+          currencyCode: rowCurrencyCode,
+          currencySymbol: rowSymbol,
+          currencyDecimalPlaces: rowDecimals,
+          description: descriptionRaw.isNotEmpty ? descriptionRaw : dateRaw,
+          warning: msg,
+        ),
+      );
+      continue;
+    }
+
+    if (rowCurrencyRaw.isNotEmpty &&
+        decimalsByUpper.isNotEmpty &&
+        rowCurrencyUpper != primaryCurrencyUpper &&
+        !decimalsByUpper.containsKey(rowCurrencyUpper)) {
+      skippedCount++;
+      final msg = 'Row $rowNumber: unknown currency "$rowCurrencyRaw".';
+      warnings.add(msg);
+      plannedRows.add(
+        _skippedCsvRow(
+          rowNumber: rowNumber,
+          date: dt,
+          type: TransactionTypes.withdrawal,
+          amountMinor: 0,
+          currencyCode: rowCurrencyCode,
+          currencySymbol: rowSymbol,
+          currencyDecimalPlaces: rowDecimals,
+          description:
+              descriptionRaw.isNotEmpty ? descriptionRaw : rowCurrencyRaw,
+          warning: msg,
+        ),
+      );
+      continue;
+    }
 
     final parsedMinor = MoneyUtils.parseToMinor(
       amountRaw,
@@ -142,6 +204,9 @@ const Set<String> _supportedCsvTypes = <String>{
           date: dt,
           type: TransactionTypes.withdrawal,
           amountMinor: 0,
+          currencyCode: rowCurrencyCode,
+          currencySymbol: rowSymbol,
+          currencyDecimalPlaces: rowDecimals,
           description: descriptionRaw.isNotEmpty ? descriptionRaw : amountRaw,
           warning: msg,
         ),
@@ -149,6 +214,50 @@ const Set<String> _supportedCsvTypes = <String>{
       continue;
     }
     final amountMinor = parsedMinor.abs();
+
+    if (amountMinor <= 0) {
+      skippedCount++;
+      final msg = 'Row $rowNumber: amount must be greater than zero.';
+      warnings.add(msg);
+      plannedRows.add(
+        _skippedCsvRow(
+          rowNumber: rowNumber,
+          date: dt,
+          type: TransactionTypes.withdrawal,
+          amountMinor: 0,
+          currencyCode: rowCurrencyCode,
+          currencySymbol: rowSymbol,
+          currencyDecimalPlaces: rowDecimals,
+          description: descriptionRaw.isNotEmpty ? descriptionRaw : amountRaw,
+          warning: msg,
+        ),
+      );
+      continue;
+    }
+
+    if (!FireflyTextUtils.isAmountWithinLimit(
+      amountMinor,
+      decimalPlaces: rowDecimals,
+    )) {
+      skippedCount++;
+      final msg =
+          'Row $rowNumber: amount "$amountRaw" exceeds maximum allowed limit.';
+      warnings.add(msg);
+      plannedRows.add(
+        _skippedCsvRow(
+          rowNumber: rowNumber,
+          date: dt,
+          type: TransactionTypes.withdrawal,
+          amountMinor: amountMinor,
+          currencyCode: rowCurrencyCode,
+          currencySymbol: rowSymbol,
+          currencyDecimalPlaces: rowDecimals,
+          description: descriptionRaw.isNotEmpty ? descriptionRaw : amountRaw,
+          warning: msg,
+        ),
+      );
+      continue;
+    }
 
     if (!_supportedCsvTypes.contains(typeMapped)) {
       skippedCount++;
@@ -160,6 +269,9 @@ const Set<String> _supportedCsvTypes = <String>{
           date: dt,
           type: TransactionTypes.withdrawal,
           amountMinor: amountMinor,
+          currencyCode: rowCurrencyCode,
+          currencySymbol: rowSymbol,
+          currencyDecimalPlaces: rowDecimals,
           description: descriptionRaw.isNotEmpty ? descriptionRaw : typeRawCell,
           warning: msg,
         ),
@@ -189,6 +301,9 @@ const Set<String> _supportedCsvTypes = <String>{
               date: dt,
               type: txType,
               amountMinor: amountMinor,
+              currencyCode: rowCurrencyCode,
+              currencySymbol: rowSymbol,
+              currencyDecimalPlaces: rowDecimals,
               description:
                   descriptionRaw.isNotEmpty ? descriptionRaw : 'Transfer',
               notes: notesRaw.isEmpty ? null : notesRaw,
@@ -219,6 +334,9 @@ const Set<String> _supportedCsvTypes = <String>{
           date: dt,
           type: txType,
           amountMinor: amountMinor,
+          currencyCode: rowCurrencyCode,
+          currencySymbol: rowSymbol,
+          currencyDecimalPlaces: rowDecimals,
           sourceName: sourceName,
           destinationName: destinationName,
           description: descriptionRaw.isNotEmpty ? descriptionRaw : 'Transfer',
@@ -318,11 +436,31 @@ const Set<String> _supportedCsvTypes = <String>{
       autoDescription = 'Transfer $sourceName to $destinationName';
     }
 
-    final description = FireflyTextUtils.normalizeDescriptionForCompare(
-      descriptionRaw.isNotEmpty
-          ? descriptionRaw
-          : (notes ?? autoDescription ?? txType),
-    );
+    final description = descriptionRaw.isNotEmpty
+        ? FireflyTextUtils.clampDescription(descriptionRaw)
+        : (notes != null && notes.trim().isNotEmpty
+            ? FireflyTextUtils.deriveDescriptionFromNotes(notes)
+            : FireflyTextUtils.clampDescription(autoDescription ?? txType));
+
+    final clampedNotesRaw =
+        notes == null ? null : FireflyTextUtils.clampNotes(notes);
+    final finalNotes = (clampedNotesRaw == null || clampedNotesRaw.isEmpty)
+        ? null
+        : clampedNotesRaw;
+    final clampedExternalRaw = externalIdRaw.isEmpty
+        ? null
+        : FireflyTextUtils.clampShortName(externalIdRaw);
+    final finalExternalId =
+        (clampedExternalRaw == null || clampedExternalRaw.isEmpty)
+            ? null
+            : clampedExternalRaw;
+    final clampedCategoryRaw = resolvedCategoryName == null
+        ? null
+        : FireflyTextUtils.clampCategoryName(resolvedCategoryName);
+    final finalCategoryName =
+        (clampedCategoryRaw == null || clampedCategoryRaw.isEmpty)
+            ? null
+            : clampedCategoryRaw;
 
     parsedRows.add(
       _ParsedCsvRow(
@@ -331,14 +469,16 @@ const Set<String> _supportedCsvTypes = <String>{
         dateMinuteKey: _formatMinuteKey(dt),
         type: txType,
         amountMinor: amountMinor,
-        externalId: externalIdRaw.isEmpty ? null : externalIdRaw,
+        externalId: finalExternalId,
         currencyCode: rowCurrencyCode,
-        sourceName: sourceName,
-        destinationName: destinationName,
-        categoryName: resolvedCategoryName,
+        currencySymbol: rowSymbol,
+        currencyDecimalPlaces: rowDecimals,
+        sourceName: FireflyTextUtils.clampShortName(sourceName),
+        destinationName: FireflyTextUtils.clampShortName(destinationName),
+        categoryName: finalCategoryName,
         description: description,
-        notes: notes,
-        tags: rowTags,
+        notes: finalNotes,
+        tags: FireflyTextUtils.clampTags(rowTags),
       ),
     );
   }
@@ -417,6 +557,9 @@ CsvImportPlannedRow _skippedCsvRow({
   required DateTime date,
   required String type,
   required int amountMinor,
+  String? currencyCode,
+  required String currencySymbol,
+  required int currencyDecimalPlaces,
   String sourceName = '',
   String destinationName = '',
   String? categoryName,
@@ -431,6 +574,9 @@ CsvImportPlannedRow _skippedCsvRow({
     dateMinuteKey: _formatMinuteKey(date),
     type: type,
     amountMinor: amountMinor,
+    currencyCode: currencyCode,
+    currencySymbol: currencySymbol,
+    currencyDecimalPlaces: currencyDecimalPlaces,
     sourceName: sourceName,
     destinationName: destinationName,
     categoryName: categoryName,

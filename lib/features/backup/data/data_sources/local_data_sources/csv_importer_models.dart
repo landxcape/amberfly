@@ -13,6 +13,8 @@ class CsvImportPlannedRow {
     required this.description,
     this.externalId,
     this.currencyCode,
+    required this.currencySymbol,
+    required this.currencyDecimalPlaces,
     this.sourceId,
     this.sourceType,
     this.destinationId,
@@ -33,6 +35,8 @@ class CsvImportPlannedRow {
   final int amountMinor;
   final String? externalId;
   final String? currencyCode;
+  final String currencySymbol;
+  final int currencyDecimalPlaces;
   final String? sourceId;
   final String sourceName;
   final String? sourceType;
@@ -98,8 +102,8 @@ class CsvImportPlan {
             type: row.type,
             amountMinor: row.amountMinor,
             currencyCode: row.currencyCode ?? currencyCode,
-            currencySymbol: currencySymbol,
-            currencyDecimalPlaces: currencyDecimalPlaces,
+            currencySymbol: row.currencySymbol,
+            currencyDecimalPlaces: row.currencyDecimalPlaces,
             description: row.description,
             sourceName: row.sourceName,
             destinationName: row.destinationName,
@@ -110,8 +114,8 @@ class CsvImportPlan {
                 ? _buildUpdateChanges(
                     row,
                     currencyCode: row.currencyCode ?? currencyCode,
-                    currencySymbol: currencySymbol,
-                    decimalPlaces: currencyDecimalPlaces,
+                    currencySymbol: row.currencySymbol,
+                    decimalPlaces: row.currencyDecimalPlaces,
                   )
                 : const <String>[],
           ),
@@ -203,6 +207,8 @@ class _ParsedCsvRow {
     required this.description,
     this.externalId,
     this.currencyCode,
+    required this.currencySymbol,
+    required this.currencyDecimalPlaces,
     this.categoryName,
     this.notes,
     this.tags = const <String>[],
@@ -215,6 +221,8 @@ class _ParsedCsvRow {
   final int amountMinor;
   final String? externalId;
   final String? currencyCode;
+  final String currencySymbol;
+  final int currencyDecimalPlaces;
   final String sourceName;
   final String destinationName;
   final String? categoryName;

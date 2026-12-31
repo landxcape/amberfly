@@ -293,7 +293,7 @@ class BackupLocalDataSourceImpl implements BackupLocalDataSource {
             row: row,
             externalId: externalId,
             currencyCode: row.currencyCode ?? plan.currencyCode,
-            decimalPlaces: plan.currencyDecimalPlaces,
+            decimalPlaces: row.currencyDecimalPlaces,
             applyRules: true,
             tags: row.tags,
           );
@@ -306,8 +306,8 @@ class BackupLocalDataSourceImpl implements BackupLocalDataSource {
               date: row.date,
               amountMinor: row.amountMinor,
               currencyCode: row.currencyCode ?? plan.currencyCode,
-              currencySymbol: plan.currencySymbol,
-              currencyDecimalPlaces: Value(plan.currencyDecimalPlaces),
+              currencySymbol: row.currencySymbol,
+              currencyDecimalPlaces: Value(row.currencyDecimalPlaces),
               sourceId: Value(row.sourceId),
               sourceName: Value(row.sourceName),
               sourceType: Value(row.sourceType),
@@ -383,8 +383,8 @@ class BackupLocalDataSourceImpl implements BackupLocalDataSource {
               date: Value(row.date),
               amountMinor: Value(row.amountMinor),
               currencyCode: Value(row.currencyCode ?? plan.currencyCode),
-              currencySymbol: Value(plan.currencySymbol),
-              currencyDecimalPlaces: Value(plan.currencyDecimalPlaces),
+              currencySymbol: Value(row.currencySymbol),
+              currencyDecimalPlaces: Value(row.currencyDecimalPlaces),
               sourceId: Value(row.sourceId),
               sourceName: Value(row.sourceName),
               sourceType: Value(row.sourceType),
@@ -409,7 +409,7 @@ class BackupLocalDataSourceImpl implements BackupLocalDataSource {
             externalId: preservedExternalId,
             transactionJournalId: existing.transactionJournalId,
             currencyCode: row.currencyCode ?? plan.currencyCode,
-            decimalPlaces: plan.currencyDecimalPlaces,
+            decimalPlaces: row.currencyDecimalPlaces,
             applyRules: nextSyncState == SyncStates.pendingCreate,
             tags: mergedTags,
           );
@@ -526,6 +526,9 @@ class BackupLocalDataSourceImpl implements BackupLocalDataSource {
     final currencyDecimalsByCode = <String, int>{
       for (final c in currencies) c.code.toUpperCase(): c.decimalPlaces,
     };
+    final currencySymbolsByCode = <String, String>{
+      for (final c in currencies) c.code.toUpperCase(): c.symbol,
+    };
     final accounts = await _db.select(_db.accounts).get();
     final categories = await _db.select(_db.categories).get();
     final existingTransactions = await (_db.select(_db.transactions)
@@ -551,30 +554,25 @@ class BackupLocalDataSourceImpl implements BackupLocalDataSource {
       currencyDecimalPlaces: decimalPlaces,
       config: config,
       currencyDecimalsByCode: currencyDecimalsByCode,
+      currencySymbolsByCode: currencySymbolsByCode,
     );
   }
 
   static List<String> _mergeTags(String? existingTagsJson, List<String> newTags) {
-    final merged = <String>[];
-    final seen = <String>{};
+    final existing = <String>[];
     if (existingTagsJson != null && existingTagsJson.trim().isNotEmpty) {
       try {
         final decoded = jsonDecode(existingTagsJson);
         if (decoded is List) {
           for (final raw in decoded) {
-            final tag = raw.toString().trim();
-            if (tag.isNotEmpty && seen.add(tag)) merged.add(tag);
+            existing.add(raw.toString());
           }
         }
       } on FormatException {
         // Ignore malformed legacy tagsJson cleanly.
       }
     }
-    for (final raw in newTags) {
-      final tag = raw.trim();
-      if (tag.isNotEmpty && seen.add(tag)) merged.add(tag);
-    }
-    return merged;
+    return FireflyTextUtils.clampTags(<String>[...existing, ...newTags]);
   }
 
   static String _buildQueuePayloadJson({
@@ -587,6 +585,18 @@ class BackupLocalDataSourceImpl implements BackupLocalDataSource {
     required List<String> tags,
   }) {
     final isReconciliation = row.type == TransactionTypes.reconciliation;
+    final hasSourceId = row.sourceId != null && row.sourceId!.isNotEmpty;
+    final hasDestId = row.destinationId != null && row.destinationId!.isNotEmpty;
+    final safeSourceName = FireflyTextUtils.clampShortName(row.sourceName);
+    final safeDestName = FireflyTextUtils.clampShortName(row.destinationName);
+    final safeExternalId = FireflyTextUtils.clampShortName(externalId);
+    final safeCategory = row.categoryName == null
+        ? ''
+        : FireflyTextUtils.clampCategoryName(row.categoryName!);
+    final safeNotes =
+        row.notes == null ? '' : FireflyTextUtils.clampNotes(row.notes!);
+    final safeTags = FireflyTextUtils.clampTags(tags);
+
     final split = <String, dynamic>{
       'type': row.type,
       'date': row.date.toUtc().toIso8601String(),
@@ -594,24 +604,22 @@ class BackupLocalDataSourceImpl implements BackupLocalDataSource {
         row.amountMinor.abs(),
         decimalPlaces: decimalPlaces,
       ),
-      'description': FireflyTextUtils.sanitizeDescription(row.description),
+      'description': FireflyTextUtils.clampDescription(row.description),
       'currency_code': currencyCode,
-      'external_id': externalId,
+      if (safeExternalId.isNotEmpty) 'external_id': safeExternalId,
       if (transactionJournalId != null && transactionJournalId.isNotEmpty)
         'transaction_journal_id': transactionJournalId,
-      if (row.sourceId != null && row.sourceId!.isNotEmpty)
-        'source_id': row.sourceId,
-      if (row.sourceName.isNotEmpty) 'source_name': row.sourceName,
-      if (row.destinationId != null && row.destinationId!.isNotEmpty)
-        'destination_id': row.destinationId,
-      if (row.destinationName.isNotEmpty)
-        'destination_name': row.destinationName,
-      if (!isReconciliation &&
-          row.categoryName != null &&
-          row.categoryName!.isNotEmpty)
-        'category_name': row.categoryName,
-      if (row.notes != null && row.notes!.isNotEmpty) 'notes': row.notes,
-      if (tags.isNotEmpty) 'tags': tags,
+      if (hasSourceId) 'source_id': row.sourceId,
+      // Omit reconciliation counterparty name when id is absent so Firefly III auto-creates it.
+      if (safeSourceName.isNotEmpty && (!isReconciliation || hasSourceId))
+        'source_name': safeSourceName,
+      if (hasDestId) 'destination_id': row.destinationId,
+      if (safeDestName.isNotEmpty && (!isReconciliation || hasDestId))
+        'destination_name': safeDestName,
+      if (!isReconciliation && safeCategory.isNotEmpty)
+        'category_name': safeCategory,
+      if (safeNotes.isNotEmpty) 'notes': safeNotes,
+      if (safeTags.isNotEmpty) 'tags': safeTags,
     };
 
     return jsonEncode(<String, dynamic>{

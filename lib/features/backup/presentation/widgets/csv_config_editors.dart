@@ -166,42 +166,44 @@ class _MapEntryDialogState extends State<_MapEntryDialog> {
     final options = widget.valueOptions;
     return AlertDialog(
       title: Text(widget.title),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          TextField(
-            controller: _keyController,
-            decoration: InputDecoration(
-              labelText: widget.keyHint,
-              border: const OutlineInputBorder(borderRadius: AppRadius.br12),
-            ),
-            autofocus: true,
-          ),
-          const SizedBox(height: AppSpacing.s12),
-          if (options != null && options.isNotEmpty)
-            DropdownButtonFormField<String>(
-              initialValue: _selectedOption,
-              decoration: InputDecoration(
-                labelText: widget.valueHint,
-                border: const OutlineInputBorder(borderRadius: AppRadius.br12),
-              ),
-              items: [
-                for (final opt in options)
-                  DropdownMenuItem<String>(value: opt, child: Text(opt)),
-              ],
-              onChanged: (next) {
-                if (next != null) setState(() => _selectedOption = next);
-              },
-            )
-          else
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
             TextField(
-              controller: _valueController,
+              controller: _keyController,
               decoration: InputDecoration(
-                labelText: widget.valueHint,
+                labelText: widget.keyHint,
                 border: const OutlineInputBorder(borderRadius: AppRadius.br12),
               ),
+              autofocus: true,
             ),
-        ],
+            const SizedBox(height: AppSpacing.s12),
+            if (options != null && options.isNotEmpty)
+              DropdownButtonFormField<String>(
+                initialValue: _selectedOption,
+                decoration: InputDecoration(
+                  labelText: widget.valueHint,
+                  border: const OutlineInputBorder(borderRadius: AppRadius.br12),
+                ),
+                items: [
+                  for (final opt in options)
+                    DropdownMenuItem<String>(value: opt, child: Text(opt)),
+                ],
+                onChanged: (next) {
+                  if (next != null) setState(() => _selectedOption = next);
+                },
+              )
+            else
+              TextField(
+                controller: _valueController,
+                decoration: InputDecoration(
+                  labelText: widget.valueHint,
+                  border: const OutlineInputBorder(borderRadius: AppRadius.br12),
+                ),
+              ),
+          ],
+        ),
       ),
       actions: [
         TextButton(

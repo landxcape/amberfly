@@ -544,4 +544,93 @@ void main() {
       expect(parsed.transactions.single.budgetName.value, isNull);
     });
   });
+
+  group('BackupLocalDataSourceImpl.commitCsvImport', () {
+    test('stores per-row currency decimals/symbols and omits recon counterparty name in queue payload', () async {
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(db.close);
+
+      await db.batch((batch) {
+        batch.insertAll(db.currencies, <CurrenciesCompanion>[
+          CurrenciesCompanion.insert(
+            id: 'cur-usd',
+            code: 'USD',
+            name: 'US Dollar',
+            symbol: r'$',
+            decimalPlaces: const Value(2),
+          ),
+          CurrenciesCompanion.insert(
+            id: 'cur-jpy',
+            code: 'JPY',
+            name: 'Japanese Yen',
+            symbol: '¥',
+            decimalPlaces: const Value(0),
+          ),
+          CurrenciesCompanion.insert(
+            id: 'cur-kwd',
+            code: 'KWD',
+            name: 'Kuwaiti Dinar',
+            symbol: 'د.ك',
+            decimalPlaces: const Value(3),
+          ),
+        ]);
+        batch.insert(
+          db.accounts,
+          AccountsCompanion.insert(
+            id: 'a1',
+            name: 'Checking',
+            type: 'asset',
+            currencyCode: 'USD',
+            currencySymbol: r'$',
+            currencyName: const Value('US Dollar'),
+          ),
+        );
+      });
+
+      final ds = BackupLocalDataSourceImpl(
+        db,
+        shareFile: (_, {required mimeType, required text}) async {},
+        clock: () => DateTime.utc(2026, 12, 25, 12, 0),
+      );
+
+      const csv = 'type,date,amount,currency_code,source_name,destination_name,description\n'
+          'withdrawal,2026-12-25T08:00:00Z,500,JPY,Checking,Ramen Shop,Ramen\n'
+          'withdrawal,2026-12-25T09:00:00Z,1.250,KWD,Checking,Cafe,Coffee\n'
+          'reconciliation,2026-12-25T10:00:00Z,5.00,USD,Checking,Checking reconciliation (USD),Recon\n';
+
+      final result = await ds.commitCsvImport(csv);
+      expect(result.insertedCount, 3);
+      expect(result.skippedCount, 0);
+
+      final txs = await db.select(db.transactions).get();
+      final jpyTx = txs.firstWhere((t) => t.currencyCode == 'JPY');
+      expect(jpyTx.currencySymbol, '¥');
+      expect(jpyTx.currencyDecimalPlaces, 0);
+      expect(jpyTx.amountMinor, 500);
+
+      final kwdTx = txs.firstWhere((t) => t.currencyCode == 'KWD');
+      expect(kwdTx.currencySymbol, 'د.ك');
+      expect(kwdTx.currencyDecimalPlaces, 3);
+      expect(kwdTx.amountMinor, 1250);
+
+      final queueRows = await db.select(db.syncQueue).get();
+      final payloads = queueRows.map((q) {
+        final decoded = jsonDecode(q.payloadJson) as Map<String, dynamic>;
+        return (decoded['transactions'] as List<dynamic>).single
+            as Map<String, dynamic>;
+      }).toList();
+
+      final jpyPayload = payloads.firstWhere((p) => p['currency_code'] == 'JPY');
+      expect(jpyPayload['amount'], '500');
+      final kwdPayload = payloads.firstWhere((p) => p['currency_code'] == 'KWD');
+      expect(kwdPayload['amount'], '1.250');
+
+      final reconPayload =
+          payloads.firstWhere((p) => p['type'] == 'reconciliation');
+      expect(reconPayload['source_id'], 'a1');
+      expect(reconPayload['source_name'], 'Checking');
+      expect(reconPayload.containsKey('destination_id'), isFalse);
+      expect(reconPayload.containsKey('destination_name'), isFalse);
+    });
+  });
 }

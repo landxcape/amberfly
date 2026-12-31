@@ -396,29 +396,33 @@ class _CsvConfigSheetState extends State<CsvConfigSheet> {
 
   Widget _headerAssignChip(String header, TextTheme textTheme) {
     final targets = <(String, TextEditingController)>[
-      ('Type', _colTypeController),
-      ('Date', _colDateController),
-      ('Amount', _colAmountController),
+      ('backup.import_config_target_type'.tr(), _colTypeController),
+      ('backup.import_config_target_date'.tr(), _colDateController),
+      ('backup.import_config_target_amount'.tr(), _colAmountController),
       if (_singleAccountMode)
-        ('Account', _colAccountController)
+        ('backup.import_config_target_account'.tr(), _colAccountController)
       else ...[
-        ('Source', _colSourceController),
-        ('Destination', _colDestController),
+        ('backup.import_config_target_source'.tr(), _colSourceController),
+        ('backup.import_config_target_destination'.tr(), _colDestController),
       ],
-      ('Currency', _colCurrencyController),
-      ('Category', _colCategoryController),
-      ('Description', _colDescController),
-      ('Notes', _colNotesController),
-      ('External ID', _colExternalIdController),
-      ('Tags', _colTagsController),
+      ('backup.import_config_target_currency'.tr(), _colCurrencyController),
+      ('backup.import_config_target_category'.tr(), _colCategoryController),
+      ('backup.import_config_target_description'.tr(), _colDescController),
+      ('backup.import_config_target_notes'.tr(), _colNotesController),
+      ('backup.import_config_target_external_id'.tr(), _colExternalIdController),
+      ('backup.import_config_target_tags'.tr(), _colTagsController),
     ];
 
     return PopupMenuButton<TextEditingController>(
-      tooltip: 'Assign "$header" to column',
+      tooltip: 'backup.import_config_assign_tooltip'.tr(
+        namedArgs: <String, String>{'header': header},
+      ),
       onSelected: (controller) => setState(() {
         controller.text = header;
         _config = _syncFromGuiInputs(markCustom: true);
-        _statusMessage = 'Assigned "$header".';
+        _statusMessage = 'backup.import_config_assigned'.tr(
+          namedArgs: <String, String>{'header': header},
+        );
       }),
       itemBuilder: (_) => [
         for (final (label, controller) in targets)
@@ -436,12 +440,8 @@ class _CsvConfigSheetState extends State<CsvConfigSheet> {
 
   Future<void> _editRule({int? index}) async {
     final existing = index != null ? _config.rules[index] : null;
-    final updated = await showModalBottomSheet<CsvImportRule>(
+    final updated = await showFloatingGrainSheet<CsvImportRule>(
       context: context,
-      useRootNavigator: true,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      showDragHandle: false,
       builder: (_) => CsvRuleEditorSheet(initialRule: existing),
     );
     if (updated == null || !mounted) return;
@@ -565,21 +565,21 @@ class _CsvConfigSheetState extends State<CsvConfigSheet> {
               runSpacing: AppSpacing.s8,
               children: [
                 ChoiceChip(
-                  label: const Text('Standard Firefly'),
+                  label: Text('backup.import_config_preset_standard'.tr()),
                   selected:
                       _config.presetId == CsvImportPresetIds.standardFirefly,
                   onSelected: (_) =>
                       _applyPreset(CsvImportPresetIds.standardFirefly),
                 ),
                 ChoiceChip(
-                  label: const Text('Money Manager'),
+                  label: Text('backup.import_config_preset_money_manager'.tr()),
                   selected: _config.presetId == CsvImportPresetIds.moneyManager,
                   onSelected: (_) =>
                       _applyPreset(CsvImportPresetIds.moneyManager),
                 ),
                 if (_config.presetId == CsvImportPresetIds.custom)
-                  const ChoiceChip(
-                    label: Text('Custom'),
+                  ChoiceChip(
+                    label: Text('backup.import_config_preset_custom'.tr()),
                     selected: true,
                     onSelected: null,
                   ),

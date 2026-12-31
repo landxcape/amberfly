@@ -32,14 +32,17 @@ class CsvImporter {
     required int currencyDecimalPlaces,
     CsvImportConfig? config,
     Map<String, int> currencyDecimalsByCode = const <String, int>{},
+    Map<String, String> currencySymbolsByCode = const <String, String>{},
   }) {
     final activeConfig = config ?? CsvImportConfig.standardFirefly();
     final parsed = _parseCsvRows(
       rawCsv: rawCsv,
       activeConfig: activeConfig,
       currencyCode: currencyCode,
+      currencySymbol: currencySymbol,
       currencyDecimalPlaces: currencyDecimalPlaces,
       currencyDecimalsByCode: currencyDecimalsByCode,
+      currencySymbolsByCode: currencySymbolsByCode,
     );
 
     final warnings = parsed.warnings;
@@ -53,14 +56,13 @@ class CsvImporter {
     for (final acc in accounts) {
       final name = acc.name.trim();
       final lower = name.toLowerCase();
-      if (acc.type == FireflyAccountTypes.asset ||
-          acc.type == FireflyAccountTypes.cash ||
-          acc.type == FireflyAccountTypes.liability) {
+      if (FireflyAccountTypes.isAssetOrLiability(acc.type)) {
         balanceAccountsByExact.putIfAbsent(name, () => acc);
         balanceAccountsByLower.putIfAbsent(lower, () => acc);
-      } else {
-        counterpartyByExact.putIfAbsent(name, () => acc);
-        counterpartyByLower.putIfAbsent(lower, () => acc);
+      } else if (acc.type == FireflyAccountTypes.expense ||
+          acc.type == FireflyAccountTypes.revenue) {
+        counterpartyByExact.putIfAbsent('${acc.type}|$name', () => acc);
+        counterpartyByLower.putIfAbsent('${acc.type}|$lower', () => acc);
       }
     }
 
@@ -71,16 +73,12 @@ class CsvImporter {
           balanceAccountsByLower[trimmed.toLowerCase()];
     }
 
+    // Never fall back to balance accounts; Firefly resolves/creates counterparties by name.
     Account? findAnyAccount(String name, {required String expectedType}) {
       final trimmed = name.trim();
       if (trimmed.isEmpty) return null;
-      final lower = trimmed.toLowerCase();
-      final byCounterparty =
-          counterpartyByExact[trimmed] ?? counterpartyByLower[lower];
-      if (byCounterparty != null && byCounterparty.type == expectedType) {
-        return byCounterparty;
-      }
-      return byCounterparty ?? findBalanceAccount(trimmed);
+      return counterpartyByExact['$expectedType|$trimmed'] ??
+          counterpartyByLower['$expectedType|${trimmed.toLowerCase()}'];
     }
 
     final categoriesByLower = <String, Category>{
@@ -125,6 +123,28 @@ class CsvImporter {
     var updateCount = 0;
     var unchangedCount = 0;
 
+    void addSkipped(_ParsedCsvRow row, String msg) {
+      skippedCount++;
+      warnings.add(msg);
+      plannedRows.add(
+        _skippedCsvRow(
+          rowNumber: row.rowNumber,
+          date: row.date,
+          type: row.type,
+          amountMinor: row.amountMinor,
+          currencyCode: row.currencyCode,
+          currencySymbol: row.currencySymbol,
+          currencyDecimalPlaces: row.currencyDecimalPlaces,
+          sourceName: row.sourceName,
+          destinationName: row.destinationName,
+          categoryName: row.categoryName,
+          description: row.description,
+          notes: row.notes,
+          warning: msg,
+        ),
+      );
+    }
+
     for (final row in parsed.parsedRows) {
       final srcAsset = row.type == TransactionTypes.deposit
           ? null
@@ -150,37 +170,68 @@ class CsvImporter {
       }
 
       if (missingAccounts.isNotEmpty) {
-        skippedCount++;
-        final msg =
-            'Row ${row.rowNumber}: unknown account(s): ${missingAccounts.join(', ')}.';
-        warnings.add(msg);
-        plannedRows.add(
-          _skippedCsvRow(
-            rowNumber: row.rowNumber,
-            date: row.date,
-            type: row.type,
-            amountMinor: row.amountMinor,
-            sourceName: row.sourceName,
-            destinationName: row.destinationName,
-            categoryName: row.categoryName,
-            description: row.description,
-            notes: row.notes,
-            warning: msg,
-          ),
+        addSkipped(
+          row,
+          'Row ${row.rowNumber}: unknown account(s): ${missingAccounts.join(', ')}.',
         );
         continue;
       }
 
+      if (row.type == TransactionTypes.transfer &&
+          srcAsset != null &&
+          dstAsset != null) {
+        if (srcAsset.id == dstAsset.id) {
+          addSkipped(
+            row,
+            'Row ${row.rowNumber}: transfer source and destination must be different accounts.',
+          );
+          continue;
+        }
+        if (!FireflyAccountTypes.canTransferBetween(
+          srcAsset.type,
+          dstAsset.type,
+        )) {
+          addSkipped(
+            row,
+            'Row ${row.rowNumber}: cannot transfer between ${srcAsset.type} and ${dstAsset.type} accounts.',
+          );
+          continue;
+        }
+      }
+
+      final isReconciliation = row.type == TransactionTypes.reconciliation;
+      if (isReconciliation) {
+        if (srcAsset != null && dstAsset != null) {
+          addSkipped(
+            row,
+            'Row ${row.rowNumber}: reconciliation requires one asset account and a reconciliation counterparty.',
+          );
+          continue;
+        }
+        final reconAccount = srcAsset ?? dstAsset!;
+        if (reconAccount.type != FireflyAccountTypes.asset) {
+          addSkipped(
+            row,
+            'Row ${row.rowNumber}: reconciliation requires an asset account, got "${reconAccount.name}" (${reconAccount.type}).',
+          );
+          continue;
+        }
+      }
+
       final resolvedSource = srcAsset ??
-          findAnyAccount(
-            row.sourceName,
-            expectedType: FireflyAccountTypes.revenue,
-          );
+          (isReconciliation
+              ? null
+              : findAnyAccount(
+                  row.sourceName,
+                  expectedType: FireflyAccountTypes.revenue,
+                ));
       final resolvedDest = dstAsset ??
-          findAnyAccount(
-            row.destinationName,
-            expectedType: FireflyAccountTypes.expense,
-          );
+          (isReconciliation
+              ? null
+              : findAnyAccount(
+                  row.destinationName,
+                  expectedType: FireflyAccountTypes.expense,
+                ));
 
       final canonicalSrcName =
           resolvedSource?.name.trim() ?? row.sourceName.trim();
@@ -225,6 +276,8 @@ class CsvImporter {
           amountMinor: row.amountMinor,
           externalId: row.externalId,
           currencyCode: row.currencyCode,
+          currencySymbol: row.currencySymbol,
+          currencyDecimalPlaces: row.currencyDecimalPlaces,
           sourceId: resolvedSource?.id,
           sourceName: canonicalSrcName,
           sourceType: resolvedSource?.type,

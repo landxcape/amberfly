@@ -317,10 +317,11 @@ void main() {
     test('supports liability accounts and Firefly export category header fallback', () {
       final accountsWithLoan = <Account>[
         ...accounts,
-        _account(id: 'a3', name: 'Auto Loan', type: FireflyAccountTypes.liability),
+        _account(id: 'l1', name: 'Credit Card', type: FireflyAccountTypes.liability),
+        _account(id: 'l2', name: 'Auto Loan', type: FireflyAccountTypes.liability),
       ];
       const csv = 'type,date,amount,source_name,destination_name,category,description\n'
-          'transfer,2026-12-25T08:00:00Z,200.00,Checking,Auto Loan,Loan Payment,EMI\n';
+          'transfer,2026-12-25T08:00:00Z,200.00,Credit Card,Auto Loan,Loan Payment,EMI\n';
 
       final plan = CsvImporter.parseAndPlan(
         rawCsv: csv,
@@ -334,8 +335,167 @@ void main() {
 
       expect(plan.newCount, 1);
       expect(plan.skippedCount, 0);
-      expect(plan.rows.single.destinationId, 'a3');
+      expect(plan.rows.single.sourceId, 'l1');
+      expect(plan.rows.single.destinationId, 'l2');
       expect(plan.rows.single.categoryName, 'Loan Payment');
+    });
+
+    test('derives short first-line description when CSV description is empty and notes exceed 1000 chars', () {
+      final longBody = List<String>.filled(80, '| 1 | item | 100.00 |').join('\n');
+      final longNotes = '9th Servicing\n* **Date:** 2026-12-31\n$longBody';
+      final csv = 'type,date,amount,source_name,destination_name,category_name,description,notes\n'
+          'withdrawal,2026-12-31T08:00:00Z,5285.00,Checking,Bike Shop,Bike,,"$longNotes"\n';
+
+      final plan = CsvImporter.parseAndPlan(
+        rawCsv: csv,
+        accounts: accounts,
+        categories: categories,
+        existingTransactions: const <Transaction>[],
+        currencyCode: 'NPR',
+        currencySymbol: 'Rs.',
+        currencyDecimalPlaces: 2,
+      );
+
+      expect(plan.newCount, 1);
+      expect(plan.rows.single.description, '9th Servicing');
+      expect(plan.rows.single.description.length, lessThanOrEqualTo(120));
+      expect(plan.rows.single.notes, longNotes);
+    });
+
+    test('uses per-row currency decimals and symbols in plan and preview', () {
+      const csv = 'type,date,amount,currency_code,source_name,destination_name,description\n'
+          'withdrawal,2026-12-25T08:00:00Z,500,jpy,Checking,Corner Cafe,Ramen\n'
+          'withdrawal,2026-12-25T09:00:00Z,1.250,kwd,Checking,Corner Cafe,Coffee\n';
+
+      final plan = CsvImporter.parseAndPlan(
+        rawCsv: csv,
+        accounts: accounts,
+        categories: categories,
+        existingTransactions: const <Transaction>[],
+        currencyCode: 'USD',
+        currencySymbol: r'$',
+        currencyDecimalPlaces: 2,
+        currencyDecimalsByCode: const <String, int>{'USD': 2, 'JPY': 0, 'KWD': 3},
+        currencySymbolsByCode: const <String, String>{
+          'USD': r'$',
+          'JPY': '¥',
+          'KWD': 'د.ك',
+        },
+      );
+
+      expect(plan.newCount, 2);
+      expect(plan.skippedCount, 0);
+
+      final jpyRow = plan.rows.firstWhere((r) => r.currencyCode == 'JPY');
+      expect(jpyRow.amountMinor, 500);
+      expect(jpyRow.currencySymbol, '¥');
+      expect(jpyRow.currencyDecimalPlaces, 0);
+
+      final kwdRow = plan.rows.firstWhere((r) => r.currencyCode == 'KWD');
+      expect(kwdRow.amountMinor, 1250);
+      expect(kwdRow.currencySymbol, 'د.ك');
+      expect(kwdRow.currencyDecimalPlaces, 3);
+
+      final preview = plan.toPreviewEntity();
+      final jpyPreview =
+          preview.sampleRows.firstWhere((r) => r.currencyCode == 'JPY');
+      final kwdPreview =
+          preview.sampleRows.firstWhere((r) => r.currencyCode == 'KWD');
+      expect(jpyPreview.currencySymbol, '¥');
+      expect(jpyPreview.currencyDecimalPlaces, 0);
+      expect(kwdPreview.currencySymbol, 'د.ك');
+      expect(kwdPreview.currencyDecimalPlaces, 3);
+    });
+
+    test('skips pre-1970 dates, unknown currencies, zero, and oversized amounts', () {
+      const csv = 'type,date,amount,currency_code,source_name,destination_name,description\n'
+          'withdrawal,1969-12-31T23:59:59Z,10.00,USD,Checking,Corner Cafe,Too old\n'
+          'withdrawal,2026-12-25T08:00:00Z,10.00,XYZ,Checking,Corner Cafe,Unknown ccy\n'
+          'withdrawal,2026-12-25T08:01:00Z,0.00,USD,Checking,Corner Cafe,Zero\n'
+          'withdrawal,2026-12-25T08:02:00Z,10019092020.00,USD,Checking,Corner Cafe,Too huge\n'
+          'withdrawal,2026-12-25T08:03:00Z,10.00,USD,Checking,Corner Cafe,Valid\n';
+
+      final plan = CsvImporter.parseAndPlan(
+        rawCsv: csv,
+        accounts: accounts,
+        categories: categories,
+        existingTransactions: const <Transaction>[],
+        currencyCode: 'USD',
+        currencySymbol: r'$',
+        currencyDecimalPlaces: 2,
+        currencyDecimalsByCode: const <String, int>{'EUR': 2},
+      );
+
+      expect(plan.totalRows, 5);
+      expect(plan.newCount, 1);
+      expect(plan.skippedCount, 4);
+      expect(plan.warnings.any((w) => w.contains('1969')), isTrue);
+      expect(plan.warnings.any((w) => w.contains('unknown currency "XYZ"')), isTrue);
+      expect(plan.warnings.any((w) => w.contains('greater than zero')), isTrue);
+      expect(plan.warnings.any((w) => w.contains('maximum allowed limit')), isTrue);
+    });
+
+    test('enforces account-type rules and never resolves withdrawal destination to asset', () {
+      final typedAccounts = <Account>[
+        ...accounts,
+        _account(id: 'l1', name: 'Auto Loan', type: FireflyAccountTypes.liability),
+      ];
+      const csv = 'type,date,amount,source_name,destination_name,description\n'
+          'withdrawal,2026-12-25T08:00:00Z,10.00,Checking,Savings,Asset dst\n'
+          'withdrawal,2026-12-25T08:01:00Z,10.00,Wallet,Corner Cafe,Cash src\n'
+          'transfer,2026-12-25T08:02:00Z,10.00,Checking,Checking,Same acct\n'
+          'transfer,2026-12-25T08:03:00Z,10.00,Checking,Auto Loan,Asset to loan\n'
+          'reconciliation,2026-12-25T08:04:00Z,5.00,Auto Loan,Auto Loan reconciliation (USD),Loan recon\n'
+          'reconciliation,2026-12-25T08:05:00Z,5.00,Wallet,Wallet reconciliation (USD),Cash recon\n';
+
+      final plan = CsvImporter.parseAndPlan(
+        rawCsv: csv,
+        accounts: typedAccounts,
+        categories: categories,
+        existingTransactions: const <Transaction>[],
+        currencyCode: 'USD',
+        currencySymbol: r'$',
+        currencyDecimalPlaces: 2,
+      );
+
+      expect(plan.totalRows, 6);
+      expect(plan.newCount, 1);
+      expect(plan.skippedCount, 5);
+
+      final withdrawal =
+          plan.rows.firstWhere((r) => r.description == 'Asset dst');
+      expect(withdrawal.action, CsvImportAction.insert);
+      expect(withdrawal.sourceId, 'a1');
+      expect(withdrawal.destinationId, isNull);
+      expect(withdrawal.destinationName, 'Savings');
+    });
+
+    test('clamps notes, tags, external_id, category, and account names', () {
+      final longName = 'n' * 300;
+      final longCat = 'c' * 150;
+      final longExt = 'e' * 300;
+      final longNotes = 'm' * 33000;
+      final manyTags = List<String>.generate(260, (i) => 't$i').join(',');
+      final csv = 'type,date,amount,source_name,destination_name,category_name,description,notes,external_id,tags\n'
+          'withdrawal,2026-12-25T08:00:00Z,10.00,Checking,$longName,$longCat,Clamp test,$longNotes,$longExt,"$manyTags"\n';
+
+      final plan = CsvImporter.parseAndPlan(
+        rawCsv: csv,
+        accounts: accounts,
+        categories: categories,
+        existingTransactions: const <Transaction>[],
+        currencyCode: 'USD',
+        currencySymbol: r'$',
+        currencyDecimalPlaces: 2,
+      );
+
+      expect(plan.newCount, 1);
+      final row = plan.rows.single;
+      expect(row.destinationName.length, FireflyTextUtils.maxShortNameLength);
+      expect(row.categoryName!.length, FireflyTextUtils.maxCategoryNameLength);
+      expect(row.externalId!.length, FireflyTextUtils.maxShortNameLength);
+      expect(row.notes!.length, FireflyTextUtils.maxNotesLength);
+      expect(row.tags.length, FireflyTextUtils.maxTagCount);
     });
   });
 }
